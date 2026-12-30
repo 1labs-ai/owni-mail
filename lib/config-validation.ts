@@ -77,6 +77,8 @@ const configValidators = {
   accountManagementUrl: isString,
   accountManagementLabel: isString,
   noThirdPartyTraffic: isBoolean,
+  // Owni; absent from Lite's config and from other servers.
+  owniAccounts: (value): value is boolean | undefined => value === undefined || typeof value === 'boolean',
   // Absent from servers before it existed.
   trustedAuthservIds: (value): value is string[] | undefined => value === undefined || (Array.isArray(value) && value.every(isString)),
   stalwartSpamHeaders: (value): value is boolean | undefined => value === undefined || typeof value === 'boolean',

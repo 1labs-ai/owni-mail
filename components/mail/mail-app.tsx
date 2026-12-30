@@ -1,5 +1,7 @@
 "use client";
 
+// Owni, 31 December 2026: list and message as two sheets (cards.css).
+import "@/components/owni/cards.css";
 import { useEffect, useLayoutEffect, useState, useRef, useMemo, useCallback, useId } from "react";
 import { useTranslations } from "next-intl";
 import { useAuthGate } from "@/hooks/use-auth-gate";
@@ -2237,7 +2239,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   return (
     <MailAskProvider value={ask}>
     <DragDropProvider>
-      <div ref={appRootRef} className={cn("flex flex-col overflow-hidden", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
+      <div ref={appRootRef} data-owni-frame={!isEmbedded && !mvShell && !fullscreenReading ? "" : undefined} className={cn("flex flex-col overflow-hidden", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
         {/* Rail and folders are many Tab stops: jump past them (WCAG 2.4.1). */}
         <a
           href="#message-list"
@@ -2292,6 +2294,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
           {/* Email List - full width on mobile, fixed width/height on tablet/desktop */}
           <section
             ref={listPaneRef}
+            data-owni-list=""
             aria-labelledby={listHeadingId}
             // Invisible under the reading pane: Tab must not walk through its
             // toolbar and rows, which nobody can see.

@@ -1,5 +1,6 @@
 "use client";
 
+import "@/components/owni/cards.css";
 import "./settings-search.css";
 import { AppMain, SkipLink } from "@/components/layout/app-landmarks";
 import { SidebarItem, SidebarRule } from "@/components/layout/sidebar/sidebar-parts";
@@ -1139,7 +1140,7 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
       </AppMain>
   );
   return (
-    <div className={cn("flex flex-col", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
+    <div data-owni-page={!isEmbedded && !mvShell && !inlineApp ? "" : undefined} className={cn("flex flex-col", mvShell ? "bg-[var(--mv-canvas)]" : "bg-background", isEmbedded ? "h-full" : "h-dvh pt-[var(--app-top-inset)]")}>
       {!isEmbedded && <SkipLink>{tShell("skip_to_content")}</SkipLink>}
       <AppTopBannerSlot />
       {mvShell && (
@@ -1152,7 +1153,8 @@ export function SettingsApp({ linkSegments: routeSegments }: SettingsAppProps = 
         />
       )}
       <div data-mv-card={mvShell ? "" : undefined} className={cn("flex flex-1 min-h-0", mvShell && "mb-4 mx-4")}>
-      {!isEmbedded && !mvShell && (
+      {/* Owni, 31 December 2026: no icon column. "Back to Mail" stands above the list; the column stays beside an app opened inline. */}
+      {!isEmbedded && !mvShell && inlineApp && (
         <div className="w-14 bg-secondary flex flex-col flex-shrink-0" style={{ borderRight: '1px solid rgba(128, 128, 128, 0.3)' }}>
           <NavigationRail
             collapsed

@@ -1,3 +1,5 @@
+// Owni, 31 December 2026: keeps ?organization= through signing in.
+import { RememberOrganization } from "@/components/owni/organization";
 import { notFound } from "next/navigation";
 import { AppLockGate } from "@/components/app-lock/app-lock-gate";
 import { IntlProvider } from "@/components/providers/intl-provider";
@@ -163,6 +165,7 @@ export default async function LocaleLayout({
                   <PaneCycleHost />
                   <FindInMessageHost />
                   <FocusRescueHost />
+                  <RememberOrganization />
                   <PluginConnectDialog />
                   <DeferredQuickRuleHost />
                   <DeferredMailTransferHost />

@@ -118,6 +118,8 @@ export async function GET(request: NextRequest) {
       pluginFrameSubdomain: parsePluginFrameLabel(configManager.get<string>('pluginFrameSubdomain', '')),
       // Browser-side switches of lib/outgoing-hosts.ts read this (#903).
       noThirdPartyTraffic: await isNoThirdPartyTrafficOn(),
+      // Owni: only then does the page ask for organizations and apps (lib/owni/use-suite.ts).
+      owniAccounts: Boolean(process.env.OWNI_ACCOUNTS_URL),
       // Error reporting (lib/error-reporting/client.ts): off unless a DSN is
       // set or this server counts errors. The DSN is public by design.
       errorReporting: await browserErrorSettings(),

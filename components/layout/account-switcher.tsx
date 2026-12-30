@@ -28,6 +28,9 @@ import { BreakableAddress } from "@/components/ui/breakable-address";
 import { useMenuNavigation } from "@/hooks/use-menu-navigation";
 import { toUnicodeDomain, toUnicodeEmail } from "@/lib/idn";
 import { buildSettingsPath } from "@/lib/deep-links";
+// Owni, 31 December 2026: the organization in the button, and "Change organization" in the menu.
+import { OrganizationMark, OrganizationRows } from "@/components/owni/organization";
+import type { SuiteView } from "@/lib/owni/use-suite";
 import { isAllAccountsMailbox, useAllAccountsReachable, useMailCommand } from "@/hooks/use-all-accounts";
 
 interface AccountSwitcherProps {
@@ -43,6 +46,8 @@ interface AccountSwitcherProps {
   onSelectAllInboxes?: () => void;
   /** Whether that merged list is the one currently on screen. */
   allInboxesSelected?: boolean;
+  /** Owni: the person's organizations, once Owni Accounts has said. */
+  suite?: SuiteView | null;
 }
 
 function AccountAvatar({ account, accounts, size = "sm" }: { account: AccountEntry; accounts: AccountEntry[]; size?: "sm" | "md" | "xl" }) {
@@ -101,6 +106,7 @@ export function AccountSwitcher({
   className,
   onSelectAllInboxes,
   allInboxesSelected = false,
+  suite = null,
 }: AccountSwitcherProps) {
   const t = useTranslations("sidebar");
   const tUnread = useTranslations("account_unread");
@@ -276,6 +282,8 @@ export function AccountSwitcher({
   const activeText = activeAccount ? accountRowText(activeAccount, [activeAccount]) : null;
   const displayName = allAccountsOn ? t("all_accounts") : toUnicodeEmail(activeText?.title || "");
   const displaySubtitle = allAccountsOn ? "" : toUnicodeEmail(activeText?.subtitle || "");
+  // Owni: the button names the address and the organization, as in our other products.
+  const organization = allAccountsOn ? null : suite?.organization ?? null;
   const displayEmail = toUnicodeEmail(activeAccount?.email || activeAccount?.username || "");
 
   // Mountain View leads its popover with the account you are already in - large avatar,
@@ -324,7 +332,7 @@ export function AccountSwitcher({
             : "w-full px-2 py-1.5 hover:bg-muted text-start min-w-0",
           className
         )}
-        title={[displayName, displaySubtitle, variant !== "expanded" ? othersUnreadText : null].filter(Boolean).join("\n")}
+        title={[organization ? displayEmail : displayName, organization?.name || displaySubtitle, variant !== "expanded" ? othersUnreadText : null].filter(Boolean).join("\n")}
         aria-label={othersUnreadText ? `${t("switch_account")}, ${othersUnreadText}` : t("switch_account")}
         aria-expanded={open}
         aria-haspopup="menu"
@@ -335,6 +343,8 @@ export function AccountSwitcher({
             <span className="relative flex-shrink-0">
               {allAccountsOn ? (
                 <AllAccountsAvatar accounts={accounts} size={variant === "expanded" ? "md" : "sm"} />
+              ) : organization && suite ? (
+                <OrganizationMark organization={organization} view={suite} small={variant !== "expanded"} />
               ) : (
                 <AccountAvatar account={activeAccount} accounts={accounts} size={variant === "expanded" ? "md" : "sm"} />
               )}
@@ -349,8 +359,8 @@ export function AccountSwitcher({
             {variant === "expanded" && (
               <>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-foreground truncate">{displayName}</p>
-                  {displaySubtitle && <p className="text-xs text-muted-foreground truncate">{displaySubtitle}</p>}
+                  <p className="text-sm font-medium text-foreground truncate">{organization ? displayEmail : displayName}</p>
+                  {(organization?.name || displaySubtitle) && <p className="text-xs text-muted-foreground truncate">{organization?.name || displaySubtitle}</p>}
                 </div>
                 <ChevronDown className={cn("w-3.5 h-3.5 text-muted-foreground flex-shrink-0 transition-transform", open && "rotate-180")} />
               </>
@@ -574,6 +584,8 @@ export function AccountSwitcher({
               </button>
             ))}
           </div>
+
+          {!mvPopover && suite && <OrganizationRows view={suite} />}
 
           {/* Mountain View: the account actions as rows closing the white card,
               then "Manage your account" and the storage in use as pills under it. */}

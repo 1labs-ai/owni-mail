@@ -1,0 +1,16 @@
+/* Owni's change to Bulwark Webmail, 31 December 2026.
+   List and message as two sheets on the deep green. Only where Bulwark marks a desktop layout: a phone shows one page at a time. */
+[data-owni-frame]:has([data-mail-layout]) { background: var(--owni-rail, #0f2d24); }
+[data-owni-frame] [data-mail-layout] main { padding: 8px 8px 8px 0; }
+[data-owni-frame] [data-mail-layout] main section:is([data-pane=reader], [data-owni-list]) { overflow: hidden; border: 0; border-radius: 14px; box-shadow: none; }
+[data-owni-frame] [data-mail-layout] main [role=separator] { margin: 0; background: none; border-color: transparent; }
+[data-owni-frame] [data-mail-layout] main [role=separator][aria-orientation=vertical] { width: 8px; }
+[data-owni-frame] [data-mail-layout] main [role=separator][aria-orientation=horizontal] { height: 8px; }
+[data-owni-frame] [data-mail-layout] main [role=separator]:is(:hover, :focus-visible) { background: #2a5344; }
+/* Message under folders and list: main gives way to the grid there, so the sheets keep their own distance. */
+[data-owni-frame] [data-mail-layout].grid main section[data-owni-list] { margin: 8px 8px 0 0; }
+[data-owni-frame] [data-mail-layout].grid main section[data-pane=reader] { margin: 0 8px 8px; }
+.dark { --owni-rail: #0d0d0e; }
+/* Settings: the list on the deep green, the page as one sheet. */
+[data-owni-page] { background: var(--owni-rail, #0f2d24); }
+[data-owni-page] main { margin: 8px 8px 8px 0; border-radius: 14px; background: var(--color-background); }

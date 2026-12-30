@@ -1,30 +1,34 @@
-/* Owni's change to Bulwark Webmail, 31 December 2026. One deep green in light and dark; the colours inside follow from the variables. */
+/* Owni's change to Bulwark Webmail, 31 December 2026. Deep green in light, near black in dark, as in the other Owni products; the colours inside follow from the variables. */
+:root { --owni-rail: #0f2d24; --owni-rail-ink: #e8f1ec; --owni-rail-raised: #1c4437; --owni-rail-muted: #a5bfb3; --owni-rail-line: #2a5344; --owni-rail-field: #153a2f; }
+.dark { --owni-rail: #0d0d0e; --owni-rail-ink: #d1d1d6; --owni-rail-raised: #1f1f21; --owni-rail-muted: #98989f; --owni-rail-line: #2c2c2f; --owni-rail-field: #19191b; }
 .owni-sidebar {
-  --color-secondary: #0f2d24; --color-background: #0f2d24; --color-foreground: #e8f1ec; --color-secondary-foreground: #e8f1ec;
-  --color-muted: #1c4437; --color-muted-foreground: #a5bfb3; --color-border: #2a5344; --color-accent: #1c4437; --color-accent-foreground: #fff; --color-primary: #c6ff5a; --color-ring: #c6ff5a;
-  display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 12px 10px; background: #0f2d24; color: #e8f1ec;
+  --color-secondary: var(--owni-rail); --color-background: var(--owni-rail); --color-foreground: var(--owni-rail-ink); --color-secondary-foreground: var(--owni-rail-ink);
+  --color-muted: var(--owni-rail-raised); --color-muted-foreground: var(--owni-rail-muted); --color-border: var(--owni-rail-line); --color-accent: var(--owni-rail-raised); --color-accent-foreground: #fff; --color-primary: #c6ff5a; --color-ring: #c6ff5a;
+  display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 12px 10px; background: var(--owni-rail); color: var(--owni-rail-ink);
 }
 .owni-head { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: 0 0 6px 8px; }
 .owni-word { font-size: 19px; font-weight: 400; letter-spacing: -.02em; color: #fff; }
 .owni-word strong { font-weight: 800; }
 .owni-word i { font-style: normal; color: #c6ff5a; }
-.owni-tool { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: #a5bfb3; }
-.owni-tool:hover { background: #1c4437; color: #fff; }
-.owni-account { margin-bottom: 4px; border: 1px solid #2a5344; border-radius: 12px; background: #153a2f; }
-.owni-row { display: flex; flex: none; align-items: center; gap: 12px; width: 100%; min-height: 36px; padding: 0 10px; border-radius: 10px; font-size: 14px; text-align: start; color: #dce9e2; }
+.owni-tools { display: flex; }
+.owni-sidebar[data-folded] .owni-tools { flex-direction: column-reverse; }
+.owni-tool { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: var(--owni-rail-muted); }
+.owni-tool:hover { background: var(--owni-rail-raised); color: #fff; }
+.owni-account { margin-bottom: 4px; border: 1px solid var(--owni-rail-line); border-radius: 12px; background: var(--owni-rail-field); }
+.owni-row { display: flex; flex: none; align-items: center; gap: 12px; width: 100%; min-height: 36px; padding: 0 10px; border-radius: 10px; font-size: 14px; text-align: start; color: var(--owni-rail-ink); }
 .owni-row > svg { flex: none; }
 .owni-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.owni-row:hover { background: #1c4437; color: #fff; }
+.owni-row:hover { background: var(--owni-rail-raised); color: #fff; }
 .owni-compose, .owni-compose:hover { justify-content: center; min-height: 40px; margin: 2px 0 8px; background: #fff; color: #0f2d24; font-weight: 650; }
 .owni-compose > span { flex: none; }
 .dark .owni-compose { background: #c6ff5a; }
 .owni-folders { position: relative; flex: 1; min-height: 0; margin: 0 -10px; }
 .owni-folders [data-side-pane] { border: 0; }
 .owni-folders [data-folder-row] { margin-inline: 10px; border-radius: 10px; }
-.owni-folders [data-folder-row]:hover { background: #1c4437; }
+.owni-folders [data-folder-row]:hover { background: var(--owni-rail-raised); }
 .owni-folders [data-selected=true], .owni-folders [data-selected=true]:hover { background: #c6ff5a; }
 .owni-folders [data-selected=true] :is(span, svg, button) { color: #0f2d24; background: none; }
-.owni-foot { padding-top: 8px; border-top: 1px solid #2a5344; }
+.owni-foot { padding-top: 8px; border-top: 1px solid var(--owni-rail-line); }
 .owni-sidebar :focus-visible { outline: 2px solid #c6ff5a; outline-offset: -2px; }
 .owni-sidebar[data-folded] { align-items: center; padding: 12px 4px; }
 .owni-sidebar[data-folded] .owni-folders { width: 48px; margin: 0; }

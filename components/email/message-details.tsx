@@ -1,5 +1,6 @@
 "use client";
 
+import { useReceivedBy } from "@/components/owni/received-by";
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import type { ContactCard, Email } from "@/lib/jmap/types";
@@ -118,6 +119,7 @@ export function MessageRecipientsLine({
   className?: string;
 }) {
   const t = useTranslations('email_viewer');
+  const receivedBy = useReceivedBy(email);
   const isOwn = useIsMe(currentUserEmail);
 
   // The phone never wraps a recipient over several lines: To shows two and
@@ -160,6 +162,7 @@ export function MessageRecipientsLine({
             <span className="flex items-center gap-1 min-w-0 overflow-hidden">
               {to.length > 0 && (
                 <>
+                  {receivedBy}
                   <span className="flex-shrink-0">{t('recipient_to_prefix')}</span>
                   <span className="flex items-center min-w-0">
                     {nameNode(to[0])}
@@ -208,6 +211,7 @@ export function MessageRecipientsLine({
 
   return (
     <div className={cn("flex items-center text-sm text-muted-foreground flex-wrap", "mt-1 gap-2", className)} data-message-recipients="">
+      {receivedBy}
       {email.to && email.to.length > 0 && (
         <>
           <span>{t('recipient_to_prefix')}</span>

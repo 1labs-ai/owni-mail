@@ -69,6 +69,8 @@ export interface ConfigData {
   accountManagementLabel: string;
   /** Stay off every built-in outside host (#903; lib/outgoing-hosts.ts). */
   noThirdPartyTraffic: boolean;
+  /** Owni: this Mail signs in through Owni Accounts and may ask it for organizations. */
+  owniAccounts?: boolean;
   /** Mail servers whose Authentication-Results count besides the receiving Stalwart's (lib/trusted-authserv.ts). Absent from servers before it existed. */
   trustedAuthservIds?: string[];
   /** Show the spam score from the headers Stalwart writes below its Received line (lib/trusted-authserv.ts). Absent from servers before it existed. */
@@ -248,6 +250,7 @@ function configState(data: ConfigData): AppConfig {
       accountManagementUrl: data.accountManagementUrl,
       accountManagementLabel: data.accountManagementLabel,
       noThirdPartyTraffic: data.noThirdPartyTraffic,
+      owniAccounts: data.owniAccounts,
       isLoading: false,
       error: null,
     };
@@ -320,6 +323,7 @@ export function useConfig(): AppConfig {
     accountManagementUrl: configCache?.accountManagementUrl || '',
     accountManagementLabel: configCache?.accountManagementLabel || '',
     noThirdPartyTraffic: configCache?.noThirdPartyTraffic ?? false,
+    owniAccounts: configCache?.owniAccounts,
     isLoading: !configCache,
     error: null,
   });

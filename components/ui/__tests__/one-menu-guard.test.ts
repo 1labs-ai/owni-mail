@@ -16,6 +16,7 @@ const ALLOWED: Record<string, string> = {
   'components/email/rich-text-editor.tsx': "the editor toolbar's pickers (font, size, colour)",
   'components/email/rich-text-toolbar.tsx': "the popover those pickers open in",
   'components/email/move-to-dialog.tsx': 'a folder list inside the Move dialog',
+  'components/owni/apps-menu.tsx': "Owni's app launcher: links to the other apps with their icons, as in the other Owni products",
   'components/files/import-eml-dialog.tsx': 'a folder list inside the import dialog',
   'components/contacts/address-book-picker-dialog.tsx': 'an address book list inside the Move contacts popover, as the Move dialog has it',
   'components/plugins/plugin-floating-menu.tsx': "a plugin frame's kit Menu, drawn by the host with the shared menu's panel, rows and keys, placed against the frame and as a sheet on phones; the items come sanitised from the frame",

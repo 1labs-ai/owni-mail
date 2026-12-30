@@ -9,8 +9,10 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { AccountSwitcher } from "@/components/layout/account-switcher";
 import { useMailCommand } from "@/hooks/use-all-accounts";
+import { useSuite } from "@/lib/owni/use-suite";
 import { useSharedTheme } from "@/lib/owni/use-shared-theme";
 import { useUIStore } from "@/stores/ui-store";
+import { AppsMenu } from "./apps-menu";
 import { OwniIcon, type OwniIconName } from "./icons";
 import "./owni-sidebar.css";
 
@@ -22,13 +24,15 @@ const Row = ({ icon, label, folded, run, className = "" }: { icon: OwniIconName;
 
 const Head = memo(function Head({ folded, phone, onCompose, onClose }: { folded: boolean; phone: boolean; onCompose: () => void; onClose: () => void }) {
   useSharedTheme();
+  const suite = useSuite();
   const t = useTranslations("sidebar"), command = useMailCommand(), toggle = useUIStore(state => state.toggleSidebarCollapsed);
   return <>
     <div className="owni-head">
       {!folded && <span className="owni-word" role="img" aria-label="Owni Mail"><strong>owni<i>.</i></strong>mail</span>}
-      <button type="button" className="owni-tool" onClick={phone ? onClose : toggle} aria-label={phone ? t("close") : folded ? t("expand_tooltip") : t("collapse_tooltip")}><OwniIcon name={phone ? "close" : "fold"} /></button>
+      <span className="owni-tools"><AppsMenu view={suite} />
+      <button type="button" className="owni-tool" onClick={phone ? onClose : toggle} aria-label={phone ? t("close") : folded ? t("expand_tooltip") : t("collapse_tooltip")}><OwniIcon name={phone ? "close" : "fold"} /></button></span>
     </div>
-    <div className="owni-account"><AccountSwitcher variant={folded ? "rail" : "expanded"} /></div>
+    <div className="owni-account"><AccountSwitcher variant={folded ? "rail" : "expanded"} suite={suite} /></div>
     <Row icon="search" label={t("mobile.search")} folded={folded} run={() => { if (phone) onClose(); command("search"); }} />
     <Row icon="compose" label={t("compose")} folded={folded} run={onCompose} className="owni-compose" />
   </>;
