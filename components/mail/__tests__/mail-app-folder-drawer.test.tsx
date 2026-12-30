@@ -157,8 +157,9 @@ describe('the phone\'s folder drawer', () => {
     const toggle = screen.getByText('menu');
     toggle.focus();
     fireEvent.click(toggle);
-    const first = screen.getByText('first folder');
-    const last = screen.getByText('last folder');
+    // Owni, 31 December 2026: our frame is around the folders, so its first and last button are the ends.
+    const first = document.querySelector<HTMLElement>('.owni-tool')!;
+    const last = document.querySelector<HTMLElement>('.owni-foot button')!;
     expect(document.activeElement).toBe(first);
     last.focus();
     fireEvent.keyDown(last, { key: 'Tab' });

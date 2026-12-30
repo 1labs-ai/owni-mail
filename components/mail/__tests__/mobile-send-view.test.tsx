@@ -106,7 +106,8 @@ describe('the filter panel on a phone', () => {
     fireEvent.click(await screen.findByText('stub open search', {}, { timeout: 5000 }));
     expect(container.querySelector('.fixed.inset-0.z-50')).not.toBeNull();
 
-    fireEvent.click(screen.getAllByRole('button', { name: /search$/i }).find((b) => b.getAttribute('type') === 'submit' || /(^|\.)search$/.test(b.textContent ?? ''))!);
+    // Owni, 31 December 2026: our sidebar has a button of this name too.
+    fireEvent.click(screen.getAllByRole('button', { name: /search$/i }).filter((b) => !b.closest('.owni-sidebar')).find((b) => b.getAttribute('type') === 'submit' || /(^|\.)search$/.test(b.textContent ?? ''))!);
 
     expect(container.querySelector('.fixed.inset-0.z-50')).toBeNull();
     expect(useEmailStore.getState().isAdvancedSearchOpen).toBe(false);

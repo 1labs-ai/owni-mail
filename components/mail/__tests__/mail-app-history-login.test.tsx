@@ -184,7 +184,8 @@ describe('Back to a history entry in the standard layout', () => {
 describe('Back while writing a message', () => {
   it('closes the composer through its own close, which keeps the draft', async () => {
     await mount();
-    fireEvent.click(screen.getByText('compose'));
+    // Owni, 31 December 2026: our sidebar has a button of this name too.
+    fireEvent.click(screen.getAllByText('compose')[0]);
     await waitFor(() => expect(composerClose.offered).toBe(true));
     act(() => useUIStore.setState({ activeView: 'viewer' }));
     await goTo({ login: 'login-a' });

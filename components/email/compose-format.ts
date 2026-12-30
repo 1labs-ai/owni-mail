@@ -12,6 +12,8 @@ import {
   signatureHtmlSource,
 } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
+// Owni, 30 December 2026: pictures inside a signature go out as parts of the mail.
+import { withPictureIds } from "@/lib/owni/signature-pictures";
 import { buildSignatureBlock, SIGNATURE_RANGE_MARKER } from "@/components/email/signature-markers";
 import { FILE_LINKS_MARKER, fileLinksAsText } from "@/lib/compose/file-links";
 
@@ -75,7 +77,7 @@ export function buildEmbeddedSignatureHtml(
     ? `<p ${SIGNATURE_RANGE_MARKER}="separator">-- </p>`
     : `<p ${SIGNATURE_RANGE_MARKER}="start"></p>`;
   const endMarker = `<p ${SIGNATURE_RANGE_MARKER}="end"></p>`;
-  const content = source.kind === 'html' ? buildSignatureBlock(source.html) : `<p>${source.html}</p>`;
+  const content = source.kind === 'html' ? buildSignatureBlock(withPictureIds(source.html)) : `<p>${source.html}</p>`;
   return `${startMarker}${content}${endMarker}`;
 }
 

@@ -6,6 +6,8 @@ import { DrawerScrim } from "@/components/layout/edge-drawer";
 import { cn } from "@/lib/cn";
 import { ErrorBoundary, SidebarErrorFallback } from "@/components/error";
 import { Sidebar } from "@/components/layout/sidebar";
+// Owni, 31 December 2026: our frame around the folders outside tabs and Mountain View, without the icon column.
+import { OwniSidebar } from "@/components/owni/owni-sidebar";
 import type { FolderNaming } from "@/components/layout/sidebar/folder-naming";
 import { SIDEBAR_MIN, SIDEBAR_MAX } from "@/stores/ui-store";
 import { type Mailbox, type UnifiedMailboxRole } from "@/lib/jmap/types";
@@ -21,6 +23,9 @@ import { ResizeHandle } from "@/components/layout/resize-handle";
 // this page; these draw again only when something else they get changes.
 const StableNavigationRail = withStableHandlers(NavigationRail);
 export const StableResizeHandle = withStableHandlers(ResizeHandle);
+
+const withOwniFrame = (on: boolean, frame: Omit<React.ComponentProps<typeof OwniSidebar>, "children">, folders: React.ReactElement) =>
+  on ? <OwniSidebar {...frame}>{folders}</OwniSidebar> : folders;
 
 export interface MailFolderColumnProps {
   accountMailboxes: Record<string, Mailbox[]>;
@@ -88,7 +93,7 @@ export function renderMailFolderColumn({
     <>
       {/* Desktop Navigation Rail (hidden when embedded inside Pro shell, and
           under Mountain View, whose header carries the app grid instead) */}
-      {!isMobile && !isEmbedded && !mvShell && (
+      {!isMobile && !isEmbedded && !mvShell && inlineApp && (
         <div className={cn("w-14 bg-secondary flex flex-col flex-shrink-0", isWideMailLayout && "col-start-1 row-start-1 row-end-[-1] min-h-0")} style={{ borderRight: '1px solid rgba(128, 128, 128, 0.3)' }}>
           <StableNavigationRail
             collapsed
@@ -177,7 +182,9 @@ export function renderMailFolderColumn({
         style={!isMobile ? { width: sidebarCollapsed ? (mvShell ? 72 : 48) : sidebarWidth } : undefined}
       >
         <ErrorBoundary fallback={SidebarErrorFallback}>
+          {withOwniFrame(!isEmbedded && !mvShell, { folded: !isMobile && sidebarCollapsed, phone: isMobile, onCompose: sidebarHandlers.onCompose, onClose: sidebarHandlers.onSidebarClose },
           <Sidebar
+            framed={!isEmbedded && !mvShell}
             mailboxes={heldSendView.mailboxes}
             savedSearches={viewingAccountId ? undefined : savedSearches}
             selectedMailbox={selectedMailbox}
@@ -200,6 +207,7 @@ export function renderMailFolderColumn({
             viewingAccountId={viewingAccountId}
             onDrawerChange={handleFolderDrawerChange}
           />
+          )}
         </ErrorBoundary>
       </div>
 

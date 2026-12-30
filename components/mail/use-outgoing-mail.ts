@@ -1,5 +1,6 @@
 "use client";
 
+import { adoptEmbeddedImages, rewriteInlineImages, type InlineImage } from "@/components/email/composer-blobs";
 import { useShallow } from "zustand/react/shallow";
 import { useEffect, useRef, type MutableRefObject } from "react";
 import { useTranslations } from "next-intl";
@@ -791,7 +792,12 @@ export function useOutgoingMail({
       },
     });
     if (!prepared) return false;
-    const { html: finalHtmlBody, text: finalBody } = prepared;
+    const { text: finalBody } = prepared;
+    // Owni, 31 December 2026: the pictures of the signature are uploaded and sent as parts, as in the composer.
+    const pictures: InlineImage[] = [];
+    if (prepared.html) await adoptEmbeddedImages(client, prepared.html, pictures);
+    const signed = prepared.html && pictures.length ? rewriteInlineImages(prepared.html, pictures) : null;
+    const finalHtmlBody = signed?.html ?? prepared.html;
 
     const originalEmailId = selectedEmail.id;
     const originalSource = emailWriteSource(emailStore.getState, selectedEmail, client);
@@ -844,7 +850,7 @@ export function useOutgoingMail({
       undefined,
       headerFromName,
       finalHtmlBody,
-      undefined,
+      signed?.attachments,
       threading?.inReplyTo,
       threading?.references,
       delayedUntil,

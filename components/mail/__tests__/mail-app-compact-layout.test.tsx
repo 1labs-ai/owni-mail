@@ -114,7 +114,8 @@ const listPane = (c: HTMLElement) => c.querySelector<HTMLElement>('section[aria-
 describe('the compact desktop', () => {
   it('has the app rail at the side and no phone tab bar', () => {
     render(<MailApp />);
-    expect(rails()).toEqual(['vertical']);
+    // Owni, 31 December 2026: no icon column, our sidebar has its entries.
+    expect(rails()).toEqual([]);
   });
 
   it('folds the folder sidebar to its icons, in the flow', () => {
@@ -150,7 +151,8 @@ describe('the full desktop', () => {
     useUIStore.setState({ isCompact: false });
     render(<MailApp />);
     expect(folders().style.width).toBe('256px');
-    expect(rails()).toEqual(['vertical']);
+    // Owni, 31 December 2026: no icon column, our sidebar has its entries.
+    expect(rails()).toEqual([]);
   });
 });
 

@@ -63,3 +63,35 @@ Third-party data:
   mwgg/Airports (https://github.com/mwgg/Airports), Copyright (c) 2014 mwgg,
   licensed under the MIT License, whose text is the same as the one quoted
   above.
+
+---
+
+This copy is changed by Owni. It is based on Bulwark Webmail 1.26.3
+(https://github.com/bulwarkmail/webmail), and the changes of 30 and 31 December
+2026 are under the same licence, version 3 only:
+
+- a sidebar of our own around the folders (components/owni, lib/owni)
+- pictures inside a signature are sent as parts of the mail, also in a quick reply
+- one light or dark choice shared with other Owni products
+
+Changed files carry a dated note that starts with "Owni".
+
+---
+
+Icons in components/owni/icons.tsx are from Lucide (https://lucide.dev).
+
+ISC License
+
+Copyright (c) Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.

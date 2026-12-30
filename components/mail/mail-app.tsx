@@ -1765,7 +1765,7 @@ export function MailApp({ linkSegments: routeSegments, onFolderShown }: MailAppP
   // are what let it skip the mail view's renders (opening a message, a list
   // update), which change nothing it shows.
   const sidebarHandlers = useStableHandlers({
-    onOpenStarred: mvShell ? goToStarred : undefined,
+    onOpenStarred: goToStarred, // Owni, 31 December 2026: our sidebar shows Starred too.
     onOpenSavedSearch: openSavedSearch,
     onRenameSavedSearch: renameSavedSearch,
     onDeleteSavedSearch: deleteSavedSearch,

@@ -29,6 +29,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import type { SavedSearch } from "@/lib/jmap/search-utils";
 import { MailboxContextMenu } from "./mailbox-context-menu";
+import { inDailyOrder } from "@/lib/owni/daily-order";
 import { useAccountStore } from '@/stores/account-store';
 import { useShallow } from "zustand/react/shallow";
 import { CROSS_VIEW_IDS } from '@/lib/jmap/types';
@@ -101,6 +102,8 @@ interface SidebarProps {
    * collapse control and the account switcher.
    */
   mvShell?: boolean;
+  /** Owni, 31 December 2026: our frame is around it (components/owni/owni-sidebar.tsx), with its own head. */
+  framed?: boolean;
   onSidebarClose?: () => void;
   onMarkFolderRead?: (mailboxId: string) => void;
   onMarkFolderTreeRead?: (mailboxId: string) => void;
@@ -238,6 +241,7 @@ function SidebarImpl({
   accountSharedMailboxes,
   onLoginSharedMailboxSelect,
   mvShell = false,
+  framed = false,
   onDrawerChange,
 }: SidebarProps) {
   const router = useRouter();
@@ -494,7 +498,8 @@ function SidebarImpl({
   // of their own below the system folders (#1205). Folders nested under a
   // system folder stay with their parent. With no folders of your own there is
   // no section, so the list looks as it always did.
-  const primaryTree = mvFlat ? ownTree.filter(isPrimaryFolder) : ownTree.filter(isSystemFolder);
+  // Owni, 31 December 2026: one fixed order for the daily folders, and Starred under the Inbox.
+  const primaryTree = mvFlat ? ownTree.filter(isPrimaryFolder) : framed ? inDailyOrder(ownTree.filter(isSystemFolder)) : ownTree.filter(isSystemFolder);
   const customTree = mvFlat ? [] : ownTree.filter((node) => !isSystemFolder(node));
   const secondaryTree = mvFlat ? ownTree.filter((node) => !isPrimaryFolder(node)) : [];
   // Of those, the system folders (archive, spam, trash...) go behind "More",
@@ -923,7 +928,7 @@ function SidebarImpl({
     >
       {/* Header - hidden in the Pro shell, which owns its own chrome and
           would otherwise render an empty strip (no collapse, no switcher). */}
-      {!isEmbedded && !mvShell && (
+      {!isEmbedded && !mvShell && !framed && (
         // Border lives on the wrapper (outside the h-14 box) so the bar's total
         // height matches the search/reply toolbars, which border-b their wrapper too.
         <div className="border-b border-border" data-sidebar-head="">
@@ -1177,7 +1182,7 @@ function SidebarImpl({
                       renderAfterNode={(node) => <>
                         {node.role === 'drafts' && renderScheduledRow(scheduledRows, 'scheduled')}
                         {/* Mountain View lists Starred right under the Inbox. */}
-                        {mvFlat && node.role === 'inbox' && onOpenStarred && (
+                        {(mvFlat || framed) && node.role === 'inbox' && onOpenStarred && (
                           <SidebarRow
                             // Drawn like the "All starred" row it stands in for.
                             icon={<Star className={getIconClass(!selectedKeyword && selectedMailbox === CROSS_VIEW_IDS.starred, false, colorfulSidebarIcons)} />}
@@ -1186,7 +1191,7 @@ function SidebarImpl({
                             depth={0}
                             isSelected={!selectedKeyword && selectedMailbox === CROSS_VIEW_IDS.starred}
                             onClick={onOpenStarred}
-                            isCollapsed={false}
+                            isCollapsed={isCollapsed}
                           />
                         )}
                       </>}

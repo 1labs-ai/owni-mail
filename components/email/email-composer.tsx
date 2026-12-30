@@ -165,6 +165,7 @@ import { TemplateForm } from "@/components/templates/template-form";
 import type { EmailTemplate } from "@/lib/template-types";
 import { appendPlainTextSignature, getPlainTextSignature, plainTextBodyHasSignature, plainTextBodyWithoutSignature, signatureHtmlSource } from "@/lib/signature-utils";
 import { wantsSignatureSeparator } from "@/lib/signature-delimiter";
+import { withPictureIds } from "@/lib/owni/signature-pictures";
 import { finalizeOutgoing, runPreSendChecks, type OutgoingContext } from "@/lib/outgoing/send-pipeline";
 import { isLabelRequiredError, labelMissing, labelsPolicyFor, resolveLabel, type OriginalMessage } from "@/lib/outgoing/classification";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
@@ -3559,7 +3560,9 @@ export function EmailComposer({
     // Before any blobId is read: forwarded parts may still sit on the account
     // that holds the original message.
     try {
-      const inlineCids = plainTextMode ? undefined : collectInlineImageCids(body);
+      // Owni, 30 December 2026: with the pictures of a signature that is added only now.
+      const sentHtml = body + (!signatureAlreadyInBody && autoSignatureEnabled ? withPictureIds(signatureHtmlSource(signatureIdentity)?.html ?? '') : '');
+      const inlineCids = plainTextMode ? undefined : collectInlineImageCids(sentHtml);
       const targetAccountId = attachmentsRef.current.some(att => att.sourceJmapAccountId)
         || inlineImagesRef.current.some(entry => inlineCids?.has(entry.cid) && entry.sourceJmapAccountId)
         ? (await composerClient?.resolveSendAccountId?.(sender.fromEmail)) ?? composerClient?.getAccountId?.()
@@ -3567,7 +3570,7 @@ export function EmailComposer({
       await rehomeForeignBlobs(targetAccountId, inlineCids);
       if (inlineCids?.size) {
         await refreshStaleInlineUploads(inlineCids);
-        if (composerClient) await adoptEmbeddedImages(composerClient, body, inlineImagesRef.current);
+        if (composerClient) await adoptEmbeddedImages(composerClient, sentHtml, inlineImagesRef.current);
       }
     } catch (error) {
       // Nothing was sent; the composer and its draft stay as they are.

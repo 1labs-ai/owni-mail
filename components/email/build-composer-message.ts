@@ -3,6 +3,8 @@ import { appendHtmlSignature, appendPlainTextSignature } from '@/lib/signature-u
 import { composerTextPart, type SignatureIdentityLike } from './compose-format';
 import { rewriteInlineImages, type InlineImage } from './composer-blobs';
 import type { ComposerAttachment } from './composer-attachments';
+// Owni, 30 December 2026: pictures inside a signature go out as parts of the mail.
+import { withPictureIds } from '@/lib/owni/signature-pictures';
 
 interface MessageBody {
   body: string;
@@ -20,13 +22,14 @@ export function buildComposerBody(input: MessageBody) {
   const { body, plainTextMode, signature, separator, style } = input;
   const text = plainTextMode ? body : composerTextPart(body, input.imageAlt);
   const rewritten = plainTextMode ? null : rewriteInlineImages(body, input.inlineImages);
+  const signed = rewritten && signature ? rewriteInlineImages(withPictureIds(appendHtmlSignature('', signature, { separator })), input.inlineImages) : null;
   const styled = rewritten
     ? `${style ? `<div style="${style}">` : '<div>'}${rewritten.html}</div>`
     : undefined;
   return {
     text: signature ? appendPlainTextSignature(text, signature, { separator }) : text,
-    html: signature && styled !== undefined ? appendHtmlSignature(styled, signature, { separator }) : styled,
-    inlineAttachments: rewritten?.attachments ?? [],
+    html: styled !== undefined && signed ? styled + signed.html : styled,
+    inlineAttachments: [...(rewritten?.attachments ?? []), ...(signed?.attachments ?? []).filter(part => !rewritten?.attachments.some(own => own.cid === part.cid))],
   };
 }
 

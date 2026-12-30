@@ -3,6 +3,8 @@ import { textToHtmlLines } from '@/lib/html-escape';
 import { appendHtmlSignature, appendPlainTextSignature } from '@/lib/signature-utils';
 import { currentSignatureIdentity } from '@/lib/org/signature-state';
 import { findUnfilledPlaceholders, type PlaceholderWords } from '@/lib/placeholder-check';
+// Owni, 31 December 2026: pictures inside a signature go out as parts of the mail.
+import { withPictureIds } from '@/lib/owni/signature-pictures';
 import { finalizeOutgoing, runPreSendChecks, type OutgoingBodies } from './send-pipeline';
 import { runPluginSendCheck, type PluginSendCheckOutcome } from './plugin-send-check';
 import { externalRecipientsFor } from './send-check-payload';
@@ -88,7 +90,7 @@ export async function prepareQuickReply(input: {
   // behavior (no HTML part).
   const escapedBody = textToHtmlLines(body);
   const html = insertSignature && signatureIdentity?.htmlSignature?.trim()
-    ? appendHtmlSignature(`<div>${escapedBody}</div>`, signatureIdentity, { separator })
+    ? withPictureIds(appendHtmlSignature(`<div>${escapedBody}</div>`, signatureIdentity, { separator }))
     : undefined;
 
   const context = {
