@@ -75,6 +75,11 @@ it("opens the mailbox the address asks for once, when its folders are there", ()
   expect(commands).toEqual([]); show({ mailboxes: [own, ...birch] }); expect(commands).toEqual(["owni-mailbox"]);
   rerender(); show({ mailboxes: [own] }); show({ mailboxes: [own, ...birch] }); expect(commands).toEqual(["owni-mailbox"]);
 });
+it("does not open a mailbox later that had no name when its organization was asked for", async () => {
+  history.replaceState(null, "", "/?organization=" + B); rememberOrganization(true); history.replaceState(null, "", "/");
+  answer = suiteWith(false); render(<Page />); await settled();
+  expect(askedMailbox(suiteWith(true))).toBeNull();
+});
 it("goes back to the person's inbox when the mailbox is taken away, and asks the server when Accounts or a refusal hints at it", async () => {
   const fetchMailboxes = vi.fn(async () => {}); useAuthStore.setState({ client: {} } as never); show({ fetchMailboxes, selectedMailbox: "b:in" });
   const { rerender } = renderHook(({ suite }) => useMailboxTakenAway(suite), { initialProps: { suite: suiteWith(true) } });

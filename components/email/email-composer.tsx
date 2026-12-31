@@ -4883,7 +4883,8 @@ export function EmailComposer({
           <div className={cn("flex items-center gap-2 px-4 py-2.5 border-b border-border/50", dockCompact && "py-1", dockCompact && !dockFromShown && "hidden")} data-composer-from="">
             <span className="text-sm text-muted-foreground min-w-12 md:min-w-16 shrink-0 whitespace-nowrap">{t('from')}:</span>
             <div className={cn("flex-1 flex items-center gap-1 min-w-0", fromOverrideEnabled && "flex-wrap")}>
-              {sendingAccount && (
+              {/* Owni: not over an organization's address, whose sign-in would look like a second sender. */}
+              {sendingAccount && !(ownBox && (boxSenderMissing || ownBox.addresses.includes(currentIdentity?.email?.toLowerCase() ?? ''))) && (
                 <span
                   data-composer-from-account={sendingAccount.id}
                   title={t('from_account', { name: accountNameOf(sendingAccount.id) })}

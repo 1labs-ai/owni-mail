@@ -73,6 +73,8 @@ export function useSuite(): SuiteView | null {
         const earlier = useKnown.getState().known;
         if (!suite.mailboxesKnown && earlier?.account === account && earlier.suite.mailboxesKnown) suite = { ...suite, mailboxes: earlier.suite.mailboxes, mailboxesKnown: true };
         setKnown({ account, address, suite, asked: askedOrganization(), slot });
+        // It has no named mailbox now: one that gets its name later does not open in the middle of the person's work.
+        if (suite.mailboxesKnown && !askedMailbox(suite)) askedMailboxOpened();
       } catch { /* Mail works without it. */ }
     };
     void load();
