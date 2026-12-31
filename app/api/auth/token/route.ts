@@ -34,7 +34,7 @@ import {
   storeIdToken,
 } from '@/lib/oauth/end-session';
 import { clearSlotSignIn } from '@/lib/oauth/provider-sign-in-cookies';
-import { cacheAccessToken, noteSignedOut, redeemRefreshToken, refreshTokenServer, storeRenewedTokens, tokenServerUrl, wasSignedOut, type TokenServer } from '@/lib/oauth/slot-renewal';
+import { cacheAccessToken, noteSignedOut, redeemRefreshToken, refreshTokenServer, renewalForLog, storeRenewedTokens, tokenServerUrl, wasSignedOut, type TokenServer } from '@/lib/oauth/slot-renewal';
 import { hasSessionSecret } from '@/lib/auth/session-secret';
 import { findServerById, parseJmapServers } from '@/lib/admin/jmap-servers';
 import { MAX_ACCOUNT_SLOTS } from '@/lib/account-utils';
@@ -359,8 +359,8 @@ export const PUT = noStore(async function PUT(request: NextRequest) {
 
     if (redemption.kind === 'refused') {
       const { status, error } = redemption;
-      // The OAuth error code only: the body can repeat what was sent.
-      logger.error('Token refresh failed', { status, ...(error ? { error } : {}) });
+      // The OAuth error code and a known reason only: the body can repeat what was sent.
+      logger.error('Token refresh failed', renewalForLog(slot, age?.stamp, redemption)); // Owni: with the reason and a device mark.
       // Drop the refresh token only when the server definitively rejected it
       // (invalid/expired/revoked grant). A 5xx or 429 is an outage - keeping
       // the cookie lets the session resume once the server is back.

@@ -78,6 +78,7 @@ This copy is changed by Owni. It is based on Bulwark Webmail 1.26.3
 - on a phone, the open organization's logo in the account button and its mailbox's name above the list
 - the unread number of the app counts organizations' own mailboxes too, and the account menu shows where the new mail is
 - notifications are registered anew when the organizations' mailboxes a person opens have changed
+- the log says why a renewal of the sign-in was refused
 - list and message as two sheets
 
 Changed files carry a dated note that starts with "Owni".

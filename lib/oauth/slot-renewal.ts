@@ -1,9 +1,10 @@
+import { createHmac } from 'node:crypto';
 import type { cookies } from 'next/headers';
 import { configManager } from '@/lib/admin/config-manager';
 import { findServerById, normalizeUrl, parseJmapServers } from '@/lib/admin/jmap-servers';
 import { observeUpstream } from '@/lib/metrics/upstream';
 import { readSignInStamp, refreshTokenHash, writeSignInStamp, type SignInStamp } from '@/lib/auth/session-age';
-import { hasSessionSecret } from '@/lib/auth/session-secret';
+import { getSessionSecret, hasSessionSecret } from '@/lib/auth/session-secret';
 import { getCookieOptions, getSignInCookieOptions } from '@/lib/oauth/cookie-config';
 import { idTokenCookieName, storeIdToken } from '@/lib/oauth/end-session';
 import { fitsSetCookieBudget } from '@/lib/oauth/set-cookie-budget';
@@ -21,7 +22,7 @@ import {
   refreshTokenServerCookieName,
 } from '@/lib/oauth/tokens';
 import { customUpstreamCookieName, readCustomUpstream, writeCustomUpstream, type CustomUpstream } from '@/lib/oauth/custom-upstream';
-import { loggableError, oauthErrorCode } from '@/lib/oauth/answer-summary';
+import { loggableError, oauthErrorCode, oauthErrorReason } from '@/lib/oauth/answer-summary';
 import { fetchProviderEndpoint } from '@/lib/oauth/provider-fetch';
 import { OAUTH_ANSWER_MAX_BYTES, readJsonCapped, readTextCapped, UpstreamBodyTooLargeError } from '@/lib/security/capped-body';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
@@ -45,8 +46,28 @@ export type Redemption =
   /** Discovery or the token endpoint out of reach: an outage, not a sign-out. */
   | { kind: 'unreachable'; message: string }
   /** The token endpoint answered with an error: its OAuth `error` code, never the body. */
-  | { kind: 'refused'; status: number; error: string | null }
+  | { kind: 'refused'; status: number; error: string | null; reason?: string }
   | { kind: 'issued'; tokens: IssuedTokens };
+
+// Owni's change to Bulwark Webmail, 31 December 2026.
+/**
+ * What a log line says about a renewal: the slot, why the provider refused, and a short mark that is the same for one
+ * sign-in on one device. The mark comes from the sign-in's time and the server's secret; it leads to no person or token.
+ */
+export function renewalForLog(slot: number, stamp: SignInStamp | null | undefined, redemption: Redemption): Record<string, unknown> {
+  const device = stamp && hasSessionSecret()
+    ? createHmac('sha256', getSessionSecret()).update(`device-mark\n${stamp.signedInAt}`).digest('hex').slice(0, 8) : null;
+  return {
+    slot,
+    ...(device ? { device } : {}),
+    ...(redemption.kind === 'refused' ? {
+      status: redemption.status,
+      ...(redemption.error ? { error: redemption.error } : {}),
+      ...(redemption.reason ? { reason: redemption.reason } : {}),
+    } : {}),
+    ...(redemption.kind === 'unreachable' ? { error: redemption.message } : {}),
+  };
+}
 
 /**
  * Cache the access token for the slot so a page reload can resume with it.
@@ -175,7 +196,11 @@ async function redeem(refreshToken: string, serverId: string | null, upstream: C
   } catch (error) {
     return { kind: 'unreachable', message: loggableError(error) };
   }
-  if (!response.ok) return { kind: 'refused', status: response.status, error: oauthErrorCode(await readTextCapped(response, OAUTH_ANSWER_MAX_BYTES).catch(() => '')) };
+  if (!response.ok) {
+    const body = await readTextCapped(response, OAUTH_ANSWER_MAX_BYTES).catch(() => '');
+    const reason = oauthErrorReason(body);
+    return { kind: 'refused', status: response.status, error: oauthErrorCode(body), ...(reason ? { reason } : {}) };
+  }
   const answer = await readJsonCapped<IssuedTokens>(response, OAUTH_ANSWER_MAX_BYTES)
     .then((tokens) => ({ tokens }), (error: unknown) => ({ error }));
   if ('tokens' in answer) return { kind: 'issued', tokens: answer.tokens };

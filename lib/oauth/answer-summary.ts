@@ -15,6 +15,26 @@ export function oauthErrorCode(body: string): string | null {
   }
 }
 
+// Owni's change to Bulwark Webmail, 31 December 2026: why a provider refused, for the log.
+/** The descriptions Keycloak gives for a refused renewal. Any other text is not logged: it could name a person or a token. */
+const KNOWN_REASONS = [
+  'Session not active', 'Client session not active', 'Offline session not active', 'Offline user session not found',
+  "Session doesn't have required client", 'Token is not active', 'Stale token', 'Invalid refresh token',
+  'Maximum allowed refresh token reuse exceeded', 'Refresh token issued before the user session started',
+  'User disabled', 'Unknown user', 'Unmatching clients',
+];
+
+/** Why an OAuth error answer says it refused: one of the known descriptions, "another reason" for any other, null for none. */
+export function oauthErrorReason(body: string): string | null {
+  try {
+    const text = (JSON.parse(body) as { error_description?: unknown }).error_description;
+    if (typeof text !== 'string' || !text) return null;
+    return KNOWN_REASONS.find((known) => known.toLowerCase() === text.trim().toLowerCase()) ?? 'another reason';
+  } catch {
+    return null;
+  }
+}
+
 /**
  * What a catch-all logs of an error: its message, except a JSON parser's,
  * which quotes the text it read (a token answer, or a request body that

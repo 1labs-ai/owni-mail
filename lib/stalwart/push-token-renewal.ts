@@ -3,7 +3,7 @@ import { logger } from '@/lib/logger';
 import { maxSessionHoursOf } from '@/lib/auth/policy-address';
 import { isPastMaxAge, maxSessionHoursFor, tokenSignedInAt } from '@/lib/auth/session-age';
 import { IS_DESKTOP_BUILD } from '@/lib/desktop/flag';
-import { isTokenServer, redeemRefreshToken, refreshTokenServer, storeRenewedTokens, wasSignedOut } from '@/lib/oauth/slot-renewal';
+import { isTokenServer, redeemRefreshToken, refreshTokenServer, renewalForLog, storeRenewedTokens, wasSignedOut } from '@/lib/oauth/slot-renewal';
 import { accessTokenCookieName, decodeCachedAccessToken, refreshTokenCookieName } from '@/lib/oauth/tokens';
 import type { StalwartAuthContext } from '@/lib/stalwart/auth-context';
 import { limitsOnlyAPageEnforces } from '@/lib/stalwart/push-auth-context';
@@ -64,11 +64,7 @@ export async function renewPushAuthHeader(
   const redemption = await redeemRefreshToken(refreshToken, bound.serverId, bound.upstream);
   if (redemption.kind !== 'issued' || !redemption.tokens.access_token) {
     // The page's own renewal clears the cookies of a refused grant.
-    logger.warn('push preview: token renewal failed', {
-      slot,
-      ...(redemption.kind === 'refused' ? { status: redemption.status } : {}),
-      ...(redemption.kind === 'unreachable' ? { error: redemption.message } : {}),
-    });
+    logger.warn('push preview: token renewal failed', renewalForLog(slot, age.stamp, redemption)); // Owni: with the reason and a device mark.
     return null;
   }
   // Signed out while the provider answered: writing the rotated token back

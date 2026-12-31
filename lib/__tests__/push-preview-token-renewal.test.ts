@@ -15,7 +15,11 @@ import { NextRequest } from 'next/server';
 
 const SECRET = 's'.repeat(64);
 vi.mock('@/lib/auth/session-secret', () => ({ getSessionSecret: () => SECRET, hasSessionSecret: () => true }));
-vi.mock('@/lib/logger', () => ({ logger: { warn: () => {}, error: () => {}, info: () => {}, debug: () => {} } }));
+const logged: [string, Record<string, unknown> | undefined][] = [];
+vi.mock('@/lib/logger', () => {
+  const note = (message: string, extra?: Record<string, unknown>) => { logged.push([message, extra]); };
+  return { logger: { warn: note, error: note, info: note, debug: () => {} } };
+});
 vi.mock('@/lib/oauth/cookie-config', () => ({
   getCookieOptions: () => ({ httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 2592000 }),
   getSignInCookieOptions: (remember: boolean) => ({ httpOnly: true, secure: true, sameSite: 'lax', path: '/', ...(remember ? { maxAge: 2592000 } : {}) }),
@@ -286,5 +290,31 @@ describe('push preview after the access token expired (#1509)', () => {
     expect((await renewing).status).toBe(401);
     expect(jar.has('jmap_rt')).toBe(false);
     expect(jar.has('jmap_signed_in')).toBe(false);
+  });
+});
+
+// Owni's change to Bulwark Webmail, 31 December 2026.
+describe('the log line of a refused renewal', () => {
+  const refusal = (error_description: string) => vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: 'invalid_grant', error_description }, { status: 400 })));
+  beforeEach(() => { resetRedemptionsForTests(); jar.clear(); logged.length = 0; });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('says why, with the same device mark for a push and for a page, and names no token or person', async () => {
+    await signedInAnHourAgo(true);
+    refusal('Session not active');
+    await preview();
+    refusal('refresh-1 of bob@example.org');
+    await preview();
+    refusal('Maximum allowed refresh token reuse exceeded');
+    await tokenRoute.PUT(new NextRequest('https://webmail.example/api/auth/token?slot=0&force=true', { method: 'PUT', headers: SAME_ORIGIN }));
+
+    const device = logged[0][1]!.device, line = { slot: 0, status: 400, error: 'invalid_grant', device };
+    expect(device).toMatch(/^[0-9a-f]{8}$/);
+    expect(logged).toEqual([
+      ['push preview: token renewal failed', { ...line, reason: 'Session not active' }],
+      ['push preview: token renewal failed', { ...line, reason: 'another reason' }],
+      ['Token refresh failed', { ...line, reason: 'Maximum allowed refresh token reuse exceeded' }],
+    ]);
+    expect(JSON.stringify(logged)).not.toMatch(/refresh-1|bob|old-0/);
   });
 });
