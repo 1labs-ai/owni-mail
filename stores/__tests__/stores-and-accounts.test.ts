@@ -41,7 +41,7 @@ const NAMED: Record<string, string> = {
   'lib/calendar-reminders/state.ts': 'the account of the reminders; the dialog closes without it',
   'lib/offline/state.ts': 'every record is by login',
   'lib/org/account-subjects.ts': 'by login, worked out again for a new client',
-  'lib/owni/use-suite.ts': 'the login the answer is of; another login reads nothing',
+  'lib/owni/known-suite.ts': 'the login the answer is of; another login reads nothing',
   'lib/pending-notification-store.ts': 'the client the notifications are of',
   'lib/plugin-sandbox/account-kind.ts': 'by client',
   'lib/pwa-notify/tab-reply.ts': 'the login of the message to reply to',

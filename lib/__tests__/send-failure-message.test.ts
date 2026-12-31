@@ -36,6 +36,11 @@ describe('sendFailureMessage', () => {
     expect(sendFailureMessage(new ScheduleTooLateError(604800), t)).toBe('email_composer.schedule_send_too_late');
   });
 
+  it('says in plain words that the address in From is not the person\'s (Owni)', () => {
+    const said = sendFailureMessage(new Error('550 5.7.1 You can only write with an address of your own mailbox. [forbiddenToSend]'), t);
+    expect(said).toContain('you cannot write from this address'); expect(said).not.toMatch(/550|forbidden/);
+  });
+
   it("shows other errors' own text, and a generic message when there is none", () => {
     expect(sendFailureMessage(new Error('Envelope mailFrom does not match identity email address. [forbiddenFrom]'), t))
       .toBe('Envelope mailFrom does not match identity email address. [forbiddenFrom]');

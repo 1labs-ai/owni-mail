@@ -3,7 +3,7 @@ import { isServerOutage } from "@/lib/jmap/offline-hooks";
 import { RequestTimeoutError } from "@/lib/jmap/core/errors";
 import { RecipientsRejectedError, SendUnconfirmedError, SubmissionQuotaError, formatRejectedRecipients } from "@/lib/jmap/email-submission";
 import { ScheduleTooLateError } from "@/lib/jmap/submission-limits";
-import { sendFailureMessage } from "@/lib/send-failure-message";
+import { NOT_YOUR_ADDRESS, sendFailureMessage } from "@/lib/send-failure-message";
 
 /** Offline mode's refusals to keep a send (#523) and the text that explains each. */
 const OFFLINE_SEND_ERRORS: Record<string, string> = {
@@ -53,6 +53,8 @@ export function composerSendErrorToast(
     // "Failed to fetch" told the user nothing.
     return { title: t('send_failed'), options: { message: t('send_offline') } };
   }
+  const said = sendFailureMessage(err, t);
+  if (said === NOT_YOUR_ADDRESS) return { title: t('send_failed'), options: { message: said } }; // Owni, 31 December 2026
   // The server's own words go under a plain title instead of on their own.
   return { title: t('send_failed'), options: { message: err instanceof Error ? err.message : undefined } };
 }

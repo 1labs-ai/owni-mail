@@ -52,8 +52,11 @@ export function sendFailureMessage(error: unknown, t: Translate, tNotes?: Transl
   if (error instanceof RecipientsRejectedError) {
     return t('recipients_refused', { recipients: formatRejectedRecipients(error.recipients) });
   }
+  // Owni, 31 December 2026: our mail server lets a person write only from their own addresses.
+  if (error instanceof Error && /address of your own mailbox/i.test(error.message)) return NOT_YOUR_ADDRESS;
   return error instanceof Error && error.message ? error.message : t('send_failed');
 }
+export const NOT_YOUR_ADDRESS = 'This mail was not sent: you cannot write from this address. Choose one of your own addresses in From.';
 
 /**
  * A send that ended without an answer (timed out, dropped, unconfirmed): the

@@ -126,3 +126,7 @@ it("searches only the open mailbox", () => {
   useAuthStore.setState({ client } as never);
   open("in"); expect(asked()).toEqual(["a", "b"]); open("b:sent"); expect(asked()).toEqual(["b"]); know(false); expect(asked()).toEqual(["a", "b"]);
 });
+it("leaves no organization's name in the tab after signing out", async () => {
+  expect(sessionStorage.getItem("owni_suite")).toContain("Birch Foods");
+  (await import("@/lib/sign-out-cleanup")).clearSessionHandoffs(); expect(sessionStorage.getItem("owni_suite")).toBeNull();
+});

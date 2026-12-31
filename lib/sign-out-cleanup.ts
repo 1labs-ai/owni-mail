@@ -113,6 +113,7 @@ export const SIGNED_OUT_STORAGE_PREFIXES = ['webdav-', 'bulwark-team-seen:'];
  * messages the sign-out deleted (lib/offline/lost.ts). Rescued drafts go through their own module (clearRescuedDrafts).
  */
 const SIGNED_OUT_SESSION_KEYS = [
+  'owni_suite', // Owni, 31 December 2026: the organizations of the person (lib/owni/known-suite.ts).
   'bulwark:pending-mailto', 'bulwark:pending-webcal', 'plugin-oauth-callback',
   // Which reply answered which message (lib/outgoing/held-answers.ts).
   'bulwark.heldAnswers',

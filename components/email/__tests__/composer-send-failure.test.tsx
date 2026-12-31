@@ -111,6 +111,11 @@ describe('composer send failures', () => {
     expect(title).toBe('submission_limit');
   });
 
+  it('says in plain words that the address in From is not the person\'s (Owni)', async () => {
+    const { message } = await sendAndFail(new Error('550 5.7.1 You can only write with an address of your own mailbox. [forbiddenToSend]'));
+    expect(message).toContain('you cannot write from this address'); expect(message).not.toMatch(/550|forbidden/);
+  });
+
   it("shows the server's reason for other failures", async () => {
     const { title, message } = await sendAndFail(new Error('Envelope mailFrom does not match identity email address. [forbiddenFrom]'));
 
