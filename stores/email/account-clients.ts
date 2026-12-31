@@ -7,6 +7,7 @@ import { dedupeUnifiedAccounts, unifiedServerKey, type UnifiedAccountClient } fr
 import { usePolicyStore } from "@/stores/policy-store";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAccountStore } from "@/stores/account-store";
+import { openNamedAccount } from "@/lib/owni/known-suite";
 import { loginClient, mailboxesInView, resolveActionClient, resolveViewAccountId, sourceMailboxesKey } from "@/stores/email/routing";
 import { emailState, setEmailState } from "@/stores/email/store-handle";
 import type { StoreGet } from "@/stores/email/types";
@@ -384,6 +385,7 @@ export function withHitSource(get: StoreGet, passedClient: IJMAPClient, accountI
  */
 export function tagViewAccounts(get: StoreGet, passedClient: IJMAPClient): UnifiedAccountClient[] {
   const built = buildTagViewAccountClients(get, passedClient);
-  const scoped = get().selectedKeywordAccountId;
+  // Owni, 31 December 2026: inside an organization's mailbox a search stays in it.
+  const scoped = get().selectedKeywordAccountId ?? openNamedAccount(get());
   return scoped ? built.filter((account) => account.jmapAccountId === scoped) : built;
 }

@@ -176,6 +176,8 @@ import { useComposerClassification } from "./use-composer-classification";
 import { ComposerMailTips } from "./composer-mailtips";
 import { findComposeIdentityId, pickAutoFrom } from "@/lib/reply-identity";
 import { isReplyOnlyIdentity } from "@/lib/reply-only-identities";
+import { namedMailboxAt } from "@/lib/owni/known-suite";
+import { noSenderText, ownAddressesIn, senderOf, useStartedIn } from "@/lib/owni/mailbox-sender";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
 import { buildReplyRecipients, ownReplyAddresses } from "@/lib/reply-recipients";
 import { computeReplyThreadingHeaders, type ReplyThreadingHeaders } from "@/lib/email-threading";
@@ -259,6 +261,8 @@ export interface ComposerDraftData {
   showCc: boolean;
   showBcc: boolean;
   selectedIdentityId: string | null;
+  /** Owni, 31 December 2026: the shared mailbox the text was started in, null for the person's own. */
+  startedIn?: string | null;
   subAddressTag: string;
   mode: 'compose' | 'reply' | 'replyAll' | 'forward';
   /**
@@ -787,6 +791,17 @@ export function EmailComposer({
     [multiAccountIdentities.enabled, identities, sourceAccountId],
   );
 
+  // Owni, 31 December 2026: started inside an organization's mailbox, the mail is from that mailbox (lib/owni/mailbox-sender.ts).
+  // A saved draft without a note of it lies in the mailbox it was started in.
+  const started = useStartedIn(
+    initialData?.draftId && !initialData.draftAccountId ? null : mode === 'compose' ? startedFromEmail : replyTo?.sharedMailboxEmail,
+    initialData?.startedIn,
+  );
+  const ownBox = started.box;
+  const boxSender = useMemo(() => ownBox && senderOf(ownBox, sourceAccountIdentities, mode === 'compose' ? null : {
+    from: replyTo?.from, to: replyTo?.to, cc: replyTo?.cc, bcc: replyTo?.bcc, deliveredTo: replyTo?.deliveredTo,
+  }), [ownBox, sourceAccountIdentities, mode, replyTo?.from, replyTo?.to, replyTo?.cc, replyTo?.bcc, replyTo?.deliveredTo]);
+
   const { isFeatureEnabled } = usePolicyStore();
   const templatesEnabled = isFeatureEnabled('templatesEnabled');
   const filesEnabled = isFeatureEnabled('filesEnabled');
@@ -799,10 +814,10 @@ export function EmailComposer({
   // does not exist yet at this point.
   const initialCurrentIdentityForSig = initialData?.selectedIdentityId
     ? identities.find((i) => i.id === initialData.selectedIdentityId) || primaryIdentity
-    : primaryIdentity;
+    : ownBox ? boxSender : primaryIdentity;
   // The organisation signature applies here as below (hooks/use-org-signature.ts).
   const { identity: initialOrgSignature } = useOrgSignature(
-    hasSignature(initialCurrentIdentityForSig)
+    ownBox || hasSignature(initialCurrentIdentityForSig)
       ? initialCurrentIdentityForSig
       : primaryIdentity,
     initialCurrentIdentityForSig,
@@ -846,7 +861,7 @@ export function EmailComposer({
     [sourceAccount?.email, sourceAccount?.username],
   );
   const sharedMailboxEmail = replyTo?.sharedMailboxEmail;
-  const selfSentEmails = sharedMailboxEmail ? [sharedMailboxEmail] : sourceAccountEmails;
+  const selfSentEmails = ownAddressesIn(sharedMailboxEmail) ?? sourceAccountEmails;
   const ownIdentityEmailsKey = [...ownIdentityEmails, '|', ...selfSentEmails].map((e) => e.toLowerCase()).join(',');
 
   // Initialize with reply/forward data if provided
@@ -1092,7 +1107,7 @@ export function EmailComposer({
   const [validationErrors, setValidationErrors] = useState<{ to?: boolean }>({});
   const [shakeField, setShakeField] = useState<string | null>(null);
   const attachmentsRef = useRef<ComposerAttachment[]>(attachments);
-  const [selectedIdentityId, setSelectedIdentityId] = useState<string | null>(initialData?.selectedIdentityId ?? null);
+  const [selectedIdentityId, setSelectedIdentityId] = useState<string | null>(initialData?.selectedIdentityId ?? boxSender?.id ?? null);
   // Set once the user picks From by hand. Their pick then brings its own
   // signature, also when it has none (see ownSignatureIdentity).
   const [identityPickedByUser, setIdentityPickedByUser] = useState(false);
@@ -1210,7 +1225,11 @@ export function EmailComposer({
   const lastListedIdentityRef = useRef<Identity | null>(null);
   const composerFrom = resolveComposerFrom(selectedIdentityId, identities, primaryIdentity, composerAccountIdRef.current, lastListedIdentityRef.current);
   if (composerFrom.identity && !composerFrom.unlisted) lastListedIdentityRef.current = composerFrom.identity;
-  const currentIdentity = composerFrom.identity;
+  // Owni: no sender for the organization's mailbox. The person's address is never taken instead, unless it was picked in From.
+  const boxSenderMissing = !!ownBox && !(fromOverrideEnabled && fromOverrideEmail.trim())
+    && (!selectedIdentityId || (composerFrom.identity === primaryIdentity
+      && stripCrossAccountIdentityPrefix(selectedIdentityId).rawId !== (primaryIdentity && stripCrossAccountIdentityPrefix(primaryIdentity.id).rawId)));
+  const currentIdentity = boxSenderMissing ? null : composerFrom.identity;
   const fromFieldId = listedFromId(currentIdentity, identities, composerAccountIdRef.current);
 
   // When the selected identity belongs to a non-active account (Pro
@@ -1385,7 +1404,7 @@ export function EmailComposer({
   // populate the user's signature. An identity the user picked by hand keeps
   // its own, also an empty one: switching to a team address without a
   // signature sent the team mail with the personal signature.
-  const ownSignatureIdentity = identityPickedByUser || hasSignature(currentIdentity)
+  const ownSignatureIdentity = identityPickedByUser || ownBox || hasSignature(currentIdentity)
     ? currentIdentity
     : primaryIdentity;
   // Then the organisation signature: the default for an identity without
@@ -1531,8 +1550,16 @@ export function EmailComposer({
     setShowTemplatePicker(true);
   }, []);
 
+  // Owni: the mailbox's sender, also when Accounts or the addresses were read late.
+  const boxSenderId = boxSender?.id ?? null;
+  useEffect(() => {
+    if (ownBox && !identityPickedByUser && !initialData?.selectedIdentityId) setSelectedIdentityId(boxSenderId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the mailbox or its sender changes, not over a choice made since
+  }, [ownBox, boxSenderId]);
+
   // The From the composer picks by itself (pickAutoFrom), until one is picked.
   useEffect(() => {
+    if (ownBox) return;
     if (selectedIdentityId || initialData?.selectedIdentityId) return;
 
     // Once Bulwark picked (`hostId`, null for the default identity), plugins
@@ -1573,7 +1600,8 @@ export function EmailComposer({
       mode,
       composeIdentities: identities.filter(offeredForNewMail),
       sourceIdentities: sourceAccountIdentities,
-      composeFromAccountEmail: startedFromEmail,
+      // Owni: a mail started elsewhere keeps its sender when an organization's mailbox is opened.
+      composeFromAccountEmail: namedMailboxAt(startedFromEmail) ? undefined : startedFromEmail,
       composerLoginEmail: loginEmailOf(activeAccountId),
       sourceLoginEmail: sourceAccountId && sourceAccountId !== activeAccountId ? loginEmailOf(sourceAccountId) : undefined,
       fromOtherAccount: Boolean(sourceAccountId) && sourceAccountId !== activeAccountId,
@@ -1602,6 +1630,7 @@ export function EmailComposer({
     // The active account's default identity.
     askPlugins(null);
   }, [
+    ownBox,
     autoSelectReplyIdentity,
     replyIdentityMatch,
     customFromEnabled,
@@ -1868,13 +1897,13 @@ export function EmailComposer({
   }, [setTo, setCc, setShowCc]);
 
   // Keep a ref to current state for the unmount save
-  const stateRef = useRef({ to: toStr, cc: ccStr, bcc: bccStr, subject, body, showCc, showBcc, selectedIdentityId, subAddressTag, fromOverrideEnabled, fromOverrideEmail, fromOverrideName, plainTextMode });
-  stateRef.current = { to: toStr, cc: ccStr, bcc: bccStr, subject, body, showCc, showBcc, selectedIdentityId, subAddressTag, fromOverrideEnabled, fromOverrideEmail, fromOverrideName, plainTextMode };
+  const stateRef = useRef({ to: toStr, cc: ccStr, bcc: bccStr, subject, body, showCc, showBcc, selectedIdentityId, startedIn: started.from, subAddressTag, fromOverrideEnabled, fromOverrideEmail, fromOverrideName, plainTextMode });
+  stateRef.current = { to: toStr, cc: ccStr, bcc: bccStr, subject, body, showCc, showBcc, selectedIdentityId, startedIn: started.from, subAddressTag, fromOverrideEnabled, fromOverrideEmail, fromOverrideName, plainTextMode };
 
   // An empty snapshot: what the unmount save finds once the message was sent,
   // discarded or saved and closed.
   const clearStateSnapshot = () => {
-    stateRef.current = { to: '', cc: '', bcc: '', subject: '', body: '', showCc: false, showBcc: false, selectedIdentityId: null, subAddressTag: '', fromOverrideEnabled: false, fromOverrideEmail: '', fromOverrideName: '', plainTextMode };
+    stateRef.current = { to: '', cc: '', bcc: '', subject: '', body: '', showCc: false, showBcc: false, selectedIdentityId: null, startedIn: null, subAddressTag: '', fromOverrideEnabled: false, fromOverrideEmail: '', fromOverrideName: '', plainTextMode };
   };
 
   // Track initial values for dirty detection (captured once on first render)
@@ -2138,7 +2167,7 @@ export function EmailComposer({
           ? subAddressTag
             ? generateSubAddress(currentIdentity.email, subAddressTag, subAddressDelimiter)
             : currentIdentity.email
-          : undefined,
+          : boxSenderMissing ? ownBox?.address : undefined,
         fromName: currentIdentity?.name || undefined,
       };
   // The shared account that From would go out from, resolved as sendEmail
@@ -3880,6 +3909,13 @@ export function EmailComposer({
       return;
     }
 
+    // Owni: nothing leaves an organization's mailbox from an address nobody chose.
+    if (boxSenderMissing) {
+      toast.error(noSenderText(ownBox!.address));
+      fromSelectRef.current?.focus();
+      return;
+    }
+
     // A required classification label (enterprise pack), read from the
     // policy once it has loaded: no label, no send. Not a pre-send check,
     // which would be skipped when it throws.
@@ -4226,7 +4262,7 @@ export function EmailComposer({
     />
   ) : null;
   // From in a docked reply: folded until asked for, unless it isn't the usual sender.
-  const dockFromShown = showDockFrom || fromOverrideEnabled
+  const dockFromShown = showDockFrom || boxSenderMissing || fromOverrideEnabled
     || (identities.length > 1 && !!currentIdentity && !!primaryIdentity
       // By address: with several accounts the list's ids carry the account in front.
       && currentIdentity.email.toLowerCase() !== primaryIdentity.email.toLowerCase());
@@ -4916,7 +4952,7 @@ export function EmailComposer({
                       sender while its login's addresses are still read. */}
                   {!currentIdentity && composerAccountIdRef.current && (
                     <option value="" disabled dir="ltr">
-                      {toUnicodeEmail(accountEntries.find((a) => a.id === composerAccountIdRef.current)?.email ?? composerAccountIdRef.current)}
+                      {toUnicodeEmail((boxSenderMissing && ownBox?.address) || (accountEntries.find((a) => a.id === composerAccountIdRef.current)?.email ?? composerAccountIdRef.current))}
                     </option>
                   )}
                   {currentIdentity && !identities.some((identity) => identity.id === fromFieldId) && (
@@ -5001,6 +5037,11 @@ export function EmailComposer({
           {overrideEnvelopeFallback && (
             <p className="ps-[4.5rem] md:ps-[5.5rem] pe-4 py-1.5 text-xs text-muted-foreground border-b border-border/50">
               {t('from_override.envelope_notice', { identity: overrideEnvelopeFallback })}
+            </p>
+          )}
+          {boxSenderMissing && (
+            <p role="status" data-composer-no-sender="" className="ps-[4.5rem] md:ps-[5.5rem] pe-4 py-1.5 text-xs text-destructive border-b border-border/50">
+              {noSenderText(toUnicodeEmail(ownBox!.address))}
             </p>
           )}
           {/* The account of the From address is not connected: the message

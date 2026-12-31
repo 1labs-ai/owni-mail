@@ -61,6 +61,8 @@ import { QuickReplyBox } from "./quick-reply-box";
 import { ReplyDraftRow, type ReplyDraft } from "./reply-draft-row";
 import { DraftBanner, PartlySignedNotice, RemoteContentNotice, ScheduledBanner } from "./reader-banners";
 import { useQuickReply } from "@/hooks/use-quick-reply";
+import { useKnown } from "@/lib/owni/known-suite";
+import { noSenderText, sendersIn } from "@/lib/owni/mailbox-sender";
 import { deliveryAddresses, findReplyIdentityId, resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { ownReplyAddresses, replyAllReachesMore } from "@/lib/reply-recipients";
 import { cn } from "@/lib/cn";
@@ -669,14 +671,15 @@ export function EmailViewer({
 
     try {
       // The store holds the active login's identities only.
-      const own = sendClient === client ? identities : await sendClient.getIdentities();
+      const own = sendClient === client ? sendersHere : await sendClient.getIdentities();
+      if (sendClient === client && !own.length && identities.length && quickReplySharedEmail) throw new Error(noSenderText(quickReplySharedEmail)); // Owni
       const identityId = findReplyIdentityId(own, {
         to: email?.to,
         cc: email?.cc,
         bcc: email?.bcc,
         deliveredTo: deliveryAddresses(email?.headers),
       });
-      const fromIdentity = own.find((identity) => identity.id === identityId);
+      const fromIdentity = own.find((identity) => identity.id === identityId) ?? (own !== identities && sendClient === client ? own[0] : undefined);
       await sendClient.sendEmail(fields.to, fields.subject ?? '', fields.body ?? '', undefined, undefined, fromIdentity?.id, fromIdentity?.email, undefined, fromIdentity?.name);
     } catch (error) {
       // The banner only says the unsubscribe did not work. A full submission
@@ -719,7 +722,13 @@ export function EmailViewer({
     () => resolveSharedMailboxEmail(mailboxes, { selectedMailbox, ownerAccountId: blobSource?.accountId, email }),
     [mailboxes, selectedMailbox, blobSource?.accountId, email],
   );
-  const quickReply = useQuickReply({ email, source: blobSource, identities, activeAccountId, sharedMailboxEmail: quickReplySharedEmail, onQuickReply, onSaveQuickReplyDraft, onHandOverQuickReply, onOpenQuickReplyDraft });
+  // Owni, 31 December 2026: in an organization's mailbox everything sent from here is from that mailbox.
+  const knownSuite = useKnown((state) => state.known);
+  const sendersHere = useMemo(
+    () => (email ? sendersIn(quickReplySharedEmail, identities, { ...email, deliveredTo: deliveryAddresses(email.headers) }) : identities),
+    [quickReplySharedEmail, identities, email, knownSuite], // eslint-disable-line react-hooks/exhaustive-deps -- knownSuite is read inside
+  );
+  const quickReply = useQuickReply({ email, source: blobSource, identities: sendersHere, activeAccountId, sharedMailboxEmail: quickReplySharedEmail, onQuickReply, onSaveQuickReplyDraft, onHandOverQuickReply, onOpenQuickReplyDraft });
   const {
     setText: setQuickReplyText, setFocused: setIsQuickReplyFocused, boxRef: quickReplyBoxRef,
   } = quickReply;
@@ -1543,7 +1552,7 @@ export function EmailViewer({
     ask: askForReadReceipt,
     send: sendReadReceiptNow,
     ignore: ignoreReadReceipt,
-  } = useReadReceipt({ email, messageSource, client, identities, currentMailboxRole, isDraft, noAutomaticActions: noAutomaticActions || openForSource });
+  } = useReadReceipt({ email, messageSource, client, identities: sendersHere, currentMailboxRole, isDraft, noAutomaticActions: noAutomaticActions || openForSource });
 
   // The toolbar row with only the panel button: over the empty or loading
   // reader, and on top when the user put the toolbar below the subject. Same

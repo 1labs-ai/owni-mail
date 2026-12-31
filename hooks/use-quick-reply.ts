@@ -8,6 +8,8 @@ import { quickReplyEnvelope, quickReplyRecipients, removeQuickReplyDraft } from 
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
 import { loginClientOf } from "@/lib/login-client";
 import { deliveryAddresses } from "@/lib/reply-identity";
+import { namedMailboxAt } from "@/lib/owni/known-suite";
+import { ownAddressesIn } from "@/lib/owni/mailbox-sender";
 import { isAppLockedNow } from "@/lib/app-lock/state";
 import { registerComposeFlush } from "@/lib/compose-flush-registry";
 import { getDesktopBridge } from "@/lib/desktop/bridge";
@@ -105,7 +107,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
     if (isQuickReplyFocused) quickReplyBoxRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [isQuickReplyFocused]);
   const selfSentEmails = useMemo(
-    () => (sharedMailboxEmail ? [sharedMailboxEmail] : undefined),
+    () => ownAddressesIn(sharedMailboxEmail), // Owni, 31 December 2026: with every address of an organization's mailbox.
     [sharedMailboxEmail],
   );
   // "Reply to Ben Carter…": who the quick reply goes to, by name.
@@ -180,7 +182,7 @@ export function useQuickReply({ email, source, identities, activeAccountId, shar
   useComposingSurface(quickReplyStarted);
   // The address the quick reply goes out from, shown under the box when
   // there is more than one to choose from.
-  const quickReplyFrom = email && identities.length > 1
+  const quickReplyFrom = email && (identities.length > 1 || namedMailboxAt(sharedMailboxEmail))
     ? quickReplyEnvelope(email, identities, quickReplyPluginIdentityId, selfSentEmails).sendingIdentity
     : undefined;
   // An automatic sign-out keeps typed quick-reply text as a draft; text on

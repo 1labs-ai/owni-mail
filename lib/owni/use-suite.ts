@@ -2,11 +2,11 @@
 
 // Owni's change to Bulwark Webmail, 31 December 2026.
 import { useEffect, useMemo } from "react";
-import { create } from "zustand";
 import { getActiveAccountSlot, getActiveAccountSlotHeaders } from "@/lib/auth/active-account-slot";
 import { apiFetch, withBasePath } from "@/lib/browser-navigation";
 import { useConfig } from "@/hooks/use-config";
 import { useAccountStore } from "@/stores/account-store";
+import { restoreKnown, setKnown, useKnown } from "./known-suite";
 import { useOpenSharedAddress } from "./open-mailbox";
 import { appsOrganization, logoAddress, mailboxOrganization, ORGANIZATION_ID, organizationMailboxes, type Suite, type SuiteOrganization } from "./suite";
 
@@ -37,16 +37,14 @@ const askedOrganization = () => {
 /** `address` is the person's own; `mailbox` and `organization` are those of the open organization's mailbox, else null. */
 export interface SuiteView { address: string; mailbox: string | null; suite: Suite; organization: SuiteOrganization | null; appsOf: SuiteOrganization | null; logo: (organization: SuiteOrganization) => string | null }
 
-type Known = { account: string | null; address: string; suite: Suite; asked: string | null; logo: SuiteView["logo"] } | null;
-const useKnown = create<{ known: Known }>(() => ({ known: null }));
-const setKnown = (known: Known) => useKnown.setState({ known });
 /** What the sidebar asked for, for the rest of the page, seen from the open mailbox. Asks nothing itself. */
 export function useKnownSuite(): SuiteView | null {
   const account = useAccountStore((state) => state.activeAccountId), open = useOpenSharedAddress();
   const known = useKnown(({ known }) => (known && known.account === account ? known : null));
   return useMemo(() => {
     if (!known) return null;
-    const { address, suite, asked, logo } = known, organization = open ? mailboxOrganization(suite, open) : null;
+    const { address, suite, asked, slot } = known, organization = open ? mailboxOrganization(suite, open) : null;
+    const logo = (one: SuiteOrganization) => { const picture = logoAddress(one); return picture && withBasePath(picture + (slot === null ? "" : "&slot=" + slot)); };
     return { address, suite, logo, organization, mailbox: organization && open, appsOf: appsOrganization(suite, organization, asked) };
   }, [known, open]);
 }
@@ -58,6 +56,7 @@ export function useSuite(): SuiteView | null {
   const address = useAccountStore((state) => { const open = state.accounts.find((one) => one.id === state.activeAccountId); return open?.email || open?.username || ""; });
   useEffect(() => {
     if (!owniAccounts) return;
+    restoreKnown(account);
     let over = false, asked = 0;
     const load = async () => {
       if (Date.now() - asked < 60_000) return;
@@ -70,8 +69,7 @@ export function useSuite(): SuiteView | null {
         if (!response.ok) return;
         const suite = (await response.json()) as Suite;
         if (over) return;
-        setKnown({ account, address, suite, asked: askedOrganization(),
-          logo: (organization) => { const picture = logoAddress(organization); return picture && withBasePath(picture + (slot === null ? "" : "&slot=" + slot)); } });
+        setKnown({ account, address, suite, asked: askedOrganization(), slot });
       } catch { /* Mail works without it. */ }
     };
     void load();

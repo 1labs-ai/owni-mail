@@ -14,6 +14,8 @@ export interface CustomFoldersProps {
   handleFoldersHeaderContextMenu: (e: React.MouseEvent<Element, MouseEvent>) => void;
   isCollapsed: boolean;
   onCreateFolder: ((accountId?: string | undefined) => void) | undefined;
+  /** Owni, 31 December 2026: the organization's mailbox whose folders these are. */
+  accountId?: string;
   t: ReturnType<typeof useTranslations<"sidebar">>;
   toggleCustomFolders: (key: string) => void;
   treeHandlers: { onToggleExpand: (id: string) => void; onToggleTagExpand: (id: string) => void; onMailboxContextMenu: (e: React.MouseEvent<Element, MouseEvent>, node: MailboxNode) => void; };
@@ -26,7 +28,7 @@ export interface CustomFoldersProps {
 export function renderCustomFolders(
   {
     collapsedCustomFolders, colorfulSidebarIcons, expandedFolders, folderNaming, handleFoldersHeaderContextMenu, isCollapsed,
-    onCreateFolder, t, toggleCustomFolders, treeHandlers,
+    onCreateFolder, accountId, t, toggleCustomFolders, treeHandlers,
   }: CustomFoldersProps,
   key: string, tree: MailboxNode[], {
     sub = false,
@@ -46,7 +48,7 @@ export function renderCustomFolders(
   },
 ) {
   // The first folder of one's own is named where the section will be.
-  const newFolder = active && !isCollapsed ? newRootFolderField(folderNaming, undefined, baseDepth) : null;
+  const newFolder = active && !isCollapsed ? newRootFolderField(folderNaming, accountId, baseDepth) : null;
   if (tree.length === 0) return newFolder;
   const headed = baseDepth === undefined;
   const expanded = !headed || !collapsedCustomFolders.has(key);

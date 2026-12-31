@@ -30,6 +30,7 @@ import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "@/components
 import type { SavedSearch } from "@/lib/jmap/search-utils";
 import { MailboxContextMenu } from "./mailbox-context-menu";
 import { inDailyOrder } from "@/lib/owni/daily-order";
+import { useOpenNamedAccount } from "@/lib/owni/open-mailbox";
 import { useAccountStore } from '@/stores/account-store';
 import { useShallow } from "zustand/react/shallow";
 import { CROSS_VIEW_IDS } from '@/lib/jmap/types';
@@ -430,7 +431,10 @@ function SidebarImpl({
   const isServerScheduledNode = (n: MailboxNode) => showScheduledMailbox && n.role === 'scheduled';
 
   // Kept while the folders are the same: the folder rows are memoised on their nodes.
-  const mailboxTree = useMemo(() => buildMailboxTree(mailboxes), [mailboxes]);
+  const wholeTree = useMemo(() => buildMailboxTree(mailboxes), [mailboxes]);
+  // Owni, 31 December 2026: while an organization's mailbox is open, only its folders. The person's own come back with their mailbox.
+  const openBox = useOpenNamedAccount(), boxId = framed ? openBox : undefined;
+  const mailboxTree = (boxId && wholeTree.find((n) => n.id === `shared-account-${boxId}`)?.children) || wholeTree;
   const ownFolders = mailboxTree.filter(n => !n.id.startsWith('shared-account-') && !isServerScheduledNode(n));
   const ownTree = hideUnsubscribedFolders ? withoutUnsubscribed(ownFolders) : ownFolders;
   const hiddenSharedIds = hiddenSharedMailIds(hiddenSharedMailAccounts, activeAccountId);
@@ -482,15 +486,15 @@ function SidebarImpl({
   // Under the collapsible unified section the folders need a heading of their
   // own; without one they read as part of that section, and collapsing it
   // seemed to leave half of it behind (#1470).
-  const unifiedOffered = (showUnified || anyCrossViewEnabled) && !allAccountsChoice;
+  const unifiedOffered = (showUnified || anyCrossViewEnabled) && !allAccountsChoice && !boxId;
   const unifiedSectionShown = unifiedOffered && folderModes.includes('unified');
   const unreadShown = folderModes.includes('unread') && !allAccountsView;
   const recentShown = folderModes.includes('recent') && !allAccountsView;
   const shortcutsShown = favoritesShown || unreadShown || recentShown;
-  const tagsShown = folderModes.includes('tags') && !allAccountsView;
+  const tagsShown = folderModes.includes('tags') && !allAccountsView && !boxId;
   // With nothing else to show (no favourites yet, no tags) the folders are there whatever was chosen.
   const allShown = folderModes.includes('all')
-    || !(unifiedSectionShown || shortcutsShown || (tagsShown && emailKeywords.length > 0));
+    || !!boxId || !(unifiedSectionShown || shortcutsShown || (tagsShown && emailKeywords.length > 0));
   const mvFoldersHeadless = mvFlat && !unifiedSectionShown && !shortcutsShown;
   const isPrimaryFolder = (node: MailboxNode) =>
     node.role === 'inbox' || node.role === 'sent' || node.role === 'drafts';
@@ -820,9 +824,11 @@ function SidebarImpl({
       ? (e, favorite) => openMailboxContextMenu(e, { kind: "scheduled", favorite })
       : undefined,
   };
+  // Owni: the menu of the folders' heading acts on the mailbox that is shown.
+  const foldersMenu = boxId ? (e: React.MouseEvent) => handleSharedAccountContextMenu(e, boxId) : handleFoldersHeaderContextMenu;
   const customFolders: CustomFoldersProps = {
-    collapsedCustomFolders, colorfulSidebarIcons, expandedFolders, folderNaming, handleFoldersHeaderContextMenu, isCollapsed,
-    onCreateFolder, t, toggleCustomFolders, treeHandlers,
+    collapsedCustomFolders, colorfulSidebarIcons, expandedFolders, folderNaming, handleFoldersHeaderContextMenu: foldersMenu, isCollapsed,
+    onCreateFolder: boxId && onCreateFolder ? () => onCreateFolder(boxId) : onCreateFolder, accountId: boxId, t, toggleCustomFolders, treeHandlers,
   };
   const sharedSection: SharedSectionProps = {
     activeAccountId, colorfulSidebarIcons, compactSharedMailboxes, endSharedAccountDrag, expandedFolders,
@@ -1022,7 +1028,7 @@ function SidebarImpl({
         onKeyDown={isCollapsed ? moveInRail : undefined}
         onContextMenu={(e) => {
           // Another login's folders: the menu here acts on the active one's.
-          if (!(e.target as Element).closest("[data-other-login]")) handleFoldersHeaderContextMenu(e);
+          if (!(e.target as Element).closest("[data-other-login]")) foldersMenu(e);
         }}
       >
         {/* "Mark all folders as read" asks in the folders' heading, or here where they have none. */}
@@ -1147,7 +1153,7 @@ function SidebarImpl({
             );
           })
         ) : (
-          <div onContextMenu={handleFoldersHeaderContextMenu}>
+          <div onContextMenu={foldersMenu}>
             {!mvFoldersHeadless && inPlace(FOLDERS_PLACE,
               <SidebarSectionHeader
                 label={t("folders")}
@@ -1180,9 +1186,9 @@ function SidebarImpl({
                       colorful={colorfulSidebarIcons}
                       onContextMenu={treeHandlers.onMailboxContextMenu}
                       renderAfterNode={(node) => <>
-                        {node.role === 'drafts' && renderScheduledRow(scheduledRows, 'scheduled')}
+                        {node.role === 'drafts' && renderScheduledRow(scheduledRows, 'scheduled', boxId ? { accountId: boxId } : undefined)}
                         {/* Mountain View lists Starred right under the Inbox. */}
-                        {(mvFlat || framed) && node.role === 'inbox' && onOpenStarred && (
+                        {(mvFlat || framed) && !boxId && node.role === 'inbox' && onOpenStarred && (
                           <SidebarRow
                             // Drawn like the "All starred" row it stands in for.
                             icon={<Star className={getIconClass(!selectedKeyword && selectedMailbox === CROSS_VIEW_IDS.starred, false, colorfulSidebarIcons)} />}
@@ -1196,7 +1202,7 @@ function SidebarImpl({
                         )}
                       </>}
                     />
-                    {!primaryTree.some((node) => node.role === 'drafts') && renderScheduledRow(scheduledRows, 'scheduled')}
+                    {!primaryTree.some((node) => node.role === 'drafts') && renderScheduledRow(scheduledRows, 'scheduled', boxId ? { accountId: boxId } : undefined)}
                     {mvFlat && (
                       <SidebarRow
                         icon={moreExpanded
@@ -1275,7 +1281,7 @@ function SidebarImpl({
 
         {!tagsFirst && tagsShown && renderTags()}
 
-        {!!savedSearches?.length && (
+        {!boxId && !!savedSearches?.length && (
           <section aria-label={tSaved("title")}>
             {!isCollapsed && <SidebarHeading label={tSaved("title")} />}
             {savedSearches.map((search) => namedShortcut?.kind === "search" && namedShortcut.id === search.id && !isCollapsed ? (

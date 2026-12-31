@@ -52,6 +52,12 @@ const boxOf = (suite: Suite, own: string) => suite.mailboxes.find((one) => one.a
 
 /** Accounts says it, and no address in it speaks against it. */
 const holdsOne = (box: OwniMailbox) => box.shared && box.named && box.addresses.every((one) => one.organization === box.organization);
+export interface NamedMailbox { address: string; addresses: string[] }
+/** An organization's own mailbox with all its addresses, its own first. */
+export function namedMailbox(suite: Suite, address: string): NamedMailbox | null {
+  const box = suite.mailboxes.find((one) => one.address === address.toLowerCase());
+  return box && holdsOne(box) && byId(suite, box.organization) ? { address: box.address, addresses: [...new Set([box.address, ...box.addresses.map((one) => one.address)])] } : null;
+}
 /** The organization whose name stands over the open mailbox. Null keeps the person's own name: the mail there could be another organization's. */
 export function mailboxOrganization(suite: Suite, address: string): SuiteOrganization | null {
   const box = suite.mailboxes.find((one) => one.address === address.toLowerCase());
@@ -70,9 +76,12 @@ export function receivingOrganizations(suite: Suite, address: string, receivers:
   const met = new Set(receivers.flatMap((receiver) => own.filter((one) => one.address === receiver.toLowerCase()).map((one) => one.organization)));
   return suite.organizations.filter((organization) => met.has(organization.id.toLowerCase()));
 }
-/** Whose apps the menu lists: the mailbox's organization, else the one asked for, else the only one. */
-export const appsOrganization = (suite: Suite, mailbox: SuiteOrganization | null, asked: string | null) =>
-  mailbox ?? suite.organizations.find((organization) => organization.id.toLowerCase() === asked?.toLowerCase()) ?? (suite.organizations.length === 1 ? suite.organizations[0] : null);
+const hasMail = (organization: SuiteOrganization) => organization.apps.some((app) => app.key === "mail");
+/** Whose apps the menu lists: the open mailbox's organization, else the one asked for, else the first with Mail. One without Mail only when there is no other. */
+export function appsOrganization(suite: Suite, mailbox: SuiteOrganization | null, asked: string | null): SuiteOrganization | null {
+  const wanted = suite.organizations.find((organization) => organization.id.toLowerCase() === asked?.toLowerCase());
+  return mailbox ?? (wanted && hasMail(wanted) ? wanted : suite.organizations.find(hasMail) ?? wanted ?? (suite.organizations.length === 1 ? suite.organizations[0] : null));
+}
 
 /** Two letters while there is no logo. */
 export const initials = (name: string) => {

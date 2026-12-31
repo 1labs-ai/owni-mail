@@ -31,8 +31,9 @@ import { prepareQuickReply, type QuickReplyQuestion } from "@/lib/outgoing/quick
 import { checkProtection } from "@/lib/outgoing/data-protection";
 import { undoDelayUntil } from "@/lib/outgoing/undo-delay";
 import { automaticLabel, classifyOutgoing } from "@/lib/outgoing/classification";
+import { draftSendersIn, ownAddressesIn, sendersIn } from "@/lib/owni/mailbox-sender";
 import { quickReplyEnvelope, saveQuickReplyDraft } from "@/lib/outgoing/quick-reply-envelope";
-import { resolveSharedMailboxEmail } from "@/lib/reply-identity";
+import { deliveryAddresses, resolveSharedMailboxEmail } from "@/lib/reply-identity";
 import { mailboxesInView, sourceRowMatcher } from "@/stores/email/routing";
 import { sendComposerMessage, type ComposerMessage } from "@/lib/outgoing/send-composer-message";
 import { discardSavedDraft } from "@/lib/compose/discard-saved-draft";
@@ -647,9 +648,9 @@ export function useOutgoingMail({
       email: answered,
     });
     return saveQuickReplyDraft({
-      client: saveClient, email: answered, identities: saveIdentities, body, replyPrefix: t('email_composer.prefix.reply'),
+      client: saveClient, email: answered, identities: draftSendersIn(sharedEmail, saveIdentities, { ...answered, deliveredTo: deliveryAddresses(answered.headers) }), body, replyPrefix: t('email_composer.prefix.reply'),
       pluginIdentityId: extra?.identityId, draftId: extra?.draftId,
-      selfSentEmails: sharedEmail ? [sharedEmail] : undefined,
+      selfSentEmails: ownAddressesIn(sharedEmail),
     });
   };
 
@@ -682,11 +683,17 @@ export function useOutgoingMail({
       selectedMailbox: emailStateNow.selectedMailbox,
       email: selectedEmail,
     });
+    // Owni, 31 December 2026: in an organization's mailbox from that mailbox only. Without a sender the composer says so.
+    const senders = sendersIn(sharedEmail, identities, { ...selectedEmail, deliveredTo: deliveryAddresses(selectedEmail.headers) });
+    if (!senders.length && identities.length) {
+      await handleReply(body);
+      return;
+    }
     const { recipients, sendingIdentity, primaryIdentity } = quickReplyEnvelope(
       selectedEmail,
-      identities,
+      senders,
       extra?.identityId,
-      sharedEmail ? [sharedEmail] : undefined,
+      ownAddressesIn(sharedEmail),
     );
     if (recipients.length === 0) {
       throw new Error("No sender email found");

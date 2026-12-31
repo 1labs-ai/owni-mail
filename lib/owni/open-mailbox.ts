@@ -8,19 +8,19 @@ import { useMailCommand } from "@/hooks/use-all-accounts";
 import type { Mailbox } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
+import { openNamedAccount, openSharedAddress, useKnown } from "./known-suite";
 import { mailboxOrganization, type Suite } from "./suite";
 
-type Shown = Pick<ReturnType<typeof useEmailStore.getState>, "mailboxes" | "selectedMailbox" | "selectedKeyword" | "scheduledAccountScope" | "viewingAccountId">;
+export { openSharedAddress };
+
 const isOf = (folder: Mailbox, address: string) => !!folder.isShared && folder.accountName?.toLowerCase() === address;
 
-/** The address of the shared mailbox whose folder is open; null in the person's own, in a tag and in the views over several mailboxes. */
-export function openSharedAddress(state: Shown): string | null {
-  if (state.selectedKeyword || state.viewingAccountId) return null;
-  const folder = state.mailboxes.find((one) => one.id === state.selectedMailbox)
-    ?? (state.scheduledAccountScope ? state.mailboxes.find((one) => one.accountId === state.scheduledAccountScope) : undefined);
-  return folder?.isShared && folder.accountName?.includes("@") ? folder.accountName.toLowerCase() : null;
-}
 export const useOpenSharedAddress = () => useEmailStore(openSharedAddress);
+/** The mail server's id of the organization's mailbox that is open. */
+export function useOpenNamedAccount(): string | undefined {
+  useKnown((state) => state.known); // Asked again when Accounts has answered.
+  return useEmailStore(openNamedAccount);
+}
 
 const inboxOf = (folders: Mailbox[], address: string) => folders.find((one) => one.role === "inbox" && isOf(one, address));
 

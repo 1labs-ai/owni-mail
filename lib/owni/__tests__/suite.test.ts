@@ -38,9 +38,10 @@ it("shows only complete organizations, and never guesses which one is open", () 
   expect(came("x@else.example")).toEqual([]);
   expect(receivingOrganizations(early, "team@birch.example", ["team@birch.example"])).toEqual([]);
   expect(early.mailboxes.length).toBe(2); expect(mailboxOrganization(early, "team@birch.example")).toBeNull(); expect(organizationMailboxes(early)).toEqual([]);
-  expect(appsOrganization(suite, null, null)).toBeNull();
-  expect(appsOrganization(suite, null, B)?.name).toBe("Birch Foods");
-  expect(appsOrganization(suite, null, "44444444-4444-4444-8444-444444444444")).toBeNull();
+  // The one asked for, else the first with Mail.
+  expect(appsOrganization(suite, null, null)?.name).toBe("Alder Studio");
+  expect(suite.organizations[1].apps.some((app) => app.key === "mail")).toBe(false); expect(appsOrganization(suite, null, B)?.name).toBe("Alder Studio");
+  expect(appsOrganization(suite, null, "44444444-4444-4444-8444-444444444444")?.name).toBe("Alder Studio");
   expect(readSuite("nonsense")).toEqual({ organizations: [], mailboxes: [], accountsUrl: null });
 });
 it("names a mailbox only when Accounts says so and nothing in it speaks against it", () => {

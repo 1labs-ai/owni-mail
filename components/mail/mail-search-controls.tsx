@@ -4,6 +4,7 @@ import { useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
 import type { Mailbox } from "@/lib/jmap/types";
 import type { SavedSearch } from "@/lib/jmap/search-utils";
+import { useOpenNamedAccount } from "@/lib/owni/open-mailbox";
 import { groupSearchScopeFolders, SEARCH_SCOPE_ALL_FOLDERS } from "@/lib/search-scope-folders";
 import { localizeMailboxName } from "@/lib/mailbox-label";
 import { Button } from "@/components/ui/button";
@@ -65,7 +66,8 @@ export function SearchFolderSelect({ className, mailboxes, value, onChange }: {
   onChange: (mailboxId: string) => void;
 }) {
   const t = useTranslations();
-  const folders = useMemo(() => groupSearchScopeFolders(mailboxes), [mailboxes]);
+  const only = useOpenNamedAccount(); // Owni, 31 December 2026: inside an organization's mailbox only its folders.
+  const folders = useMemo(() => groupSearchScopeFolders(only ? mailboxes.filter((one) => one.accountId === only) : mailboxes), [mailboxes, only]);
   return (
     <select
       aria-label={t('advanced_search.search_in')}
