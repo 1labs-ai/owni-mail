@@ -67,13 +67,31 @@ it("says whose address a mail came to in the mixed mailbox, not in an organizati
   const { result } = renderHook(() => useReceivedBy(mail as never));
   expect(result.current).toHaveLength(1); show({ selectedMailbox: "b:in" }); expect(result.current).toBeNull();
 });
-it("opens the mailbox the address asks for once, when its folders are there", () => {
-  history.replaceState(null, "", "/?organization=" + B); rememberOrganization(true); history.replaceState(null, "", "/");
-  expect(askedMailbox(suiteWith(false))).toBeNull(); expect(askedMailbox(suiteWith(true))).toBe("hello@birch.example");
-  show({ mailboxes: [own] });
-  const { rerender } = renderHook(() => useAskedMailbox(askedMailbox(suiteWith(true)), askedMailboxOpened));
-  expect(commands).toEqual([]); show({ mailboxes: [own, ...birch] }); expect(commands).toEqual(["owni-mailbox"]);
-  rerender(); show({ mailboxes: [own] }); show({ mailboxes: [own, ...birch] }); expect(commands).toEqual(["owni-mailbox"]);
+it("opens the mailbox the address asks for when its folders are there, and again when the page then chooses its own first folder", () => {
+  vi.useFakeTimers();
+  try {
+    history.replaceState(null, "", "/?organization=" + B); rememberOrganization(true); history.replaceState(null, "", "/");
+    expect(askedMailbox(suiteWith(false))).toBeNull(); expect(askedMailbox(suiteWith(true))).toBe("hello@birch.example");
+    const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+    show({ mailboxes: [own] });
+    renderHook(() => useAskedMailbox(askedMailbox(suiteWith(true)), askedMailboxOpened));
+    expect(commands).toEqual([]); show({ mailboxes: [own, ...birch] }); expect(commands).toEqual(["owni-mailbox"]);
+    show({ selectedMailbox: "b:in" }); wait(500); show({ selectedMailbox: "in" }); expect(commands).toHaveLength(2);
+    // Nobody took the command: asked again.
+    wait(1500); expect(commands).toHaveLength(3);
+    show({ selectedMailbox: "b:in" }); wait(1500); expect(askedMailbox(suiteWith(true))).toBeNull();
+    show({ selectedMailbox: "in" }); wait(20_000); expect(commands).toHaveLength(3);
+  } finally { vi.useRealTimers(); }
+});
+it("does not turn back what the person chooses, and does not try for ever", () => {
+  vi.useFakeTimers();
+  try {
+    const opened = vi.fn(), { unmount } = renderHook(() => useAskedMailbox("hello@birch.example", opened));
+    show({ selectedMailbox: "b:in" }); fireEvent.pointerDown(document.body); expect(opened).toHaveBeenCalledTimes(1);
+    show({ selectedMailbox: "in" }); act(() => { vi.advanceTimersByTime(20_000); }); expect(commands).toHaveLength(1); unmount();
+    commands.length = 0; opened.mockClear(); renderHook(() => useAskedMailbox("hello@birch.example", opened));
+    act(() => { vi.advanceTimersByTime(60_000); }); expect(commands).toHaveLength(10); expect(opened).toHaveBeenCalledTimes(1);
+  } finally { vi.useRealTimers(); }
 });
 it("does not open a mailbox later that had no name when its organization was asked for", async () => {
   history.replaceState(null, "", "/?organization=" + B); rememberOrganization(true); history.replaceState(null, "", "/");

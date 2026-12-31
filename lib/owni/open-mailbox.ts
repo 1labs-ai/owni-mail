@@ -37,12 +37,29 @@ export function useOpenMailbox(): (address: string) => void {
   return (address) => { wanted = address; command("owni-mailbox"); };
 }
 
-/** Opens a mailbox that the page's address asked for, once its folders are there. */
+const SETTLED = 1500, TRIES = 10;
+/**
+ * Opens a mailbox that the page's address asked for, once its folders are there. While the page starts it may choose its
+ * own first folder after that, so the mailbox is opened again until it stays, or until the person does something in it.
+ */
 export function useAskedMailbox(address: string | null, opened: () => void) {
-  const there = useEmailStore((state) => !!address && !!inboxOf(state.mailboxes, address)), open = useOpenMailbox();
-  const run = useRef(() => {});
-  useEffect(() => { run.current = () => { opened(); open(address!); }; });
-  useEffect(() => { if (there) run.current(); }, [there, address]);
+  const there = useEmailStore((state) => !!address && !!inboxOf(state.mailboxes, address)), isOpen = useOpenSharedAddress() === address, open = useOpenMailbox();
+  const run = useRef({ open, opened }), done = useRef<string | null>(null), tries = useRef(0);
+  useEffect(() => { run.current = { open, opened }; });
+  useEffect(() => {
+    if (!address || !there || done.current === address) return;
+    const end = () => { done.current = address; run.current.opened(); };
+    const again = () => { if (tries.current++ < TRIES) run.current.open(address); else end(); };
+    if (!isOpen) {
+      again();
+      const timer = setInterval(() => { if (done.current !== address) again(); }, SETTLED);
+      return () => clearInterval(timer);
+    }
+    const timer = setTimeout(end, SETTLED);
+    window.addEventListener("pointerdown", end, true);
+    window.addEventListener("keydown", end, true);
+    return () => { clearTimeout(timer); window.removeEventListener("pointerdown", end, true); window.removeEventListener("keydown", end, true); };
+  }, [there, isOpen, address]);
 }
 
 /** When an organization's mailbox is taken away while it is open: back to the person's own inbox, so its mail does not stay on the page. */
