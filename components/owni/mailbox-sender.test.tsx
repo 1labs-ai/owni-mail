@@ -130,3 +130,27 @@ it("leaves no organization's name in the tab after signing out", async () => {
   expect(sessionStorage.getItem("owni_suite")).toContain("Birch Foods");
   (await import("@/lib/sign-out-cleanup")).clearSessionHandoffs(); expect(sessionStorage.getItem("owni_suite")).toBeNull();
 });
+
+it("counts the unread mail of every named mailbox, the same number whichever is open", async () => {
+  const { useAllInboxesUnread } = await import("@/hooks/use-all-inboxes-unread"), { useAppBadgeWorkerState } = await import("@/hooks/use-app-badge-worker");
+  const written: { logins: Record<string, object> }[] = [];
+  vi.stubGlobal("caches", { open: async () => ({ put: async (_: string, answer: Response) => { written.push(JSON.parse(await answer.text())); } }) });
+  const Count = () => { const count = useAllInboxesUnread(); useAppBadgeWorkerState(count, true); return <output>{count}</output>; };
+  const shown = () => document.querySelector("output")!.textContent;
+  useAuthStore.setState({ username: "mia@alder.example", client: { getAccountId: () => "a" } } as never);
+  open("in"); render(<Count />); expect(shown()).toBe("16");
+  await waitFor(() => expect(written.at(-1)?.logins["mia@alder.example"]).toEqual({ accountId: "a", unread: 14, boxes: { b: 2 } }));
+  open("b:in"); expect(shown()).toBe("16"); open("b:sent"); expect(shown()).toBe("16");
+  know(false); expect(shown()).toBe("14");
+  await waitFor(() => expect(written.at(-1)?.logins["mia@alder.example"]).toEqual({ accountId: "a", unread: 14 }));
+  know(); act(() => useKnown.setState({ known: null })); cleanup(); render(<Count />); expect(shown()).toBe("16"); // A reload of the tab.
+  vi.unstubAllGlobals();
+});
+it("shows in the list where the new mail is, and nothing new without a named mailbox", async () => {
+  const { AccountSwitcher } = await import("@/components/layout/account-switcher"), { useKnownSuite } = await import("@/lib/owni/use-suite");
+  const Box = () => <AccountSwitcher variant="expanded" suite={useKnownSuite()} />;
+  const rows = () => { render(<Box />); fireEvent.click(screen.getByRole("button", { expanded: false })); const text = screen.getAllByRole("menuitem").map((row) => row.textContent); cleanup(); return text; };
+  open("in"); const named = rows();
+  expect(named.find((row) => row?.includes("Birch Foods"))).toContain("Birch Foods2"); expect(named.find((row) => row?.includes("mia@"))).toContain("14");
+  know(false); expect(rows().join()).not.toMatch(/14|Birch/);
+});

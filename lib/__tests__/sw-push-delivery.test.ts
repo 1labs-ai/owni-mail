@@ -962,7 +962,7 @@ describe('the app badge with the app closed (#1516)', () => {
 
   const BADGE_KEY = 'https://mail.example.com/__push-state/app-badge';
 
-  interface BadgeState { enabled: boolean; total: number; logins: Record<string, { accountId: string; unread: number }> }
+  interface BadgeState { enabled: boolean; total: number; logins: Record<string, { accountId: string; unread: number; boxes?: Record<string, number> }> }
 
   function loadWorker(preview: (url: URL) => Record<string, unknown>, options: { state?: BadgeState; windows?: unknown[]; badging?: boolean } = {}) {
     const listeners = new Map<string, (event: unknown) => void>();
@@ -1017,6 +1017,18 @@ describe('the app badge with the app closed (#1516)', () => {
       await push(delivery('a', 'e1'));
       expect(setAppBadge).toHaveBeenLastCalledWith(7);
       expect(stored()).toMatchObject({ total: 7, logins: { 'me@example.org': { unread: 4 }, 'other@example.net': { unread: 3 } } });
+    });
+
+    it("swaps the share of an organization's mailbox the page counted, and leaves any other shared one alone (Owni)", async () => {
+      const state: BadgeState = { enabled: true, total: 6, logins: { 'me@example.org': { accountId: 'a', unread: 2, boxes: { org: 4 } } } };
+      const { push, setAppBadge, stored } = loadWorker(() => ({ unreadTotal: 5, inboxUnread: 5, slot: 0, email: mail('e1') }), { state });
+      await push(delivery('else', 'e0'));
+      expect(setAppBadge).not.toHaveBeenCalled();
+      await push(delivery('org', 'e1'));
+      expect(setAppBadge).toHaveBeenLastCalledWith(7);
+      await push(delivery('a', 'e2'));
+      expect(setAppBadge).toHaveBeenLastCalledWith(10);
+      expect(stored()).toMatchObject({ total: 10, logins: { 'me@example.org': { unread: 5, boxes: { org: 5 } } } });
     });
 
     it('does not count the same unread mail twice when pushes repeat', async () => {

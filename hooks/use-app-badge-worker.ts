@@ -10,6 +10,7 @@ import { inboxUnread } from '@/lib/account-inbox-unread';
 import { buildAppBadgeWorkerState, writeAppBadgeWorkerState, type AppBadgeShare } from '@/lib/app-badge-worker';
 import { getDesktopBridge } from '@/lib/desktop/bridge';
 import { isPopoutWindow } from '@/lib/popout/window-role';
+import { namedInboxes, useKnown } from '@/lib/owni/known-suite';
 
 /**
  * Leaves the app badge's number, and each login's share in it, for the service
@@ -22,6 +23,8 @@ export function useAppBadgeWorkerState(count: number, enabled: boolean): void {
   const ownAccountId = useAuthStore((s) => s.client?.getAccountId?.() ?? null);
   const activeAccountId = useAuthStore((s) => s.activeAccountId);
   const own = useEmailStore((s) => inboxUnread(s.mailboxes) ?? 0);
+  const known = useKnown((s) => s.known);
+  const boxes = useEmailStore((s) => JSON.stringify(Object.fromEntries(namedInboxes(s.mailboxes, known).map((one) => [one.accountId, one.unread]))));
   const allAccounts = useSettingsStore((s) => s.unreadBadgeAllAccounts);
   const accountMailboxes = useEmailStore((s) => s.accountMailboxes);
   const connected = useAccountStore(
@@ -38,7 +41,7 @@ export function useAppBadgeWorkerState(count: number, enabled: boolean): void {
       const [id, name] = entry.split('\n');
       return { id, name };
     });
-    const shares: AppBadgeShare[] = [{ username, accountId: ownAccountId, unread: own }];
+    const shares: AppBadgeShare[] = [{ username, accountId: ownAccountId, unread: own, boxes: JSON.parse(boxes) as Record<string, number> }];
     if (allAccounts) {
       for (const login of logins) {
         if (login.id === activeAccountId) continue;
@@ -53,5 +56,5 @@ export function useAppBadgeWorkerState(count: number, enabled: boolean): void {
     if (json === written.current) return;
     written.current = json;
     void writeAppBadgeWorkerState(state);
-  }, [count, enabled, username, ownAccountId, activeAccountId, own, allAccounts, accountMailboxes, connected]);
+  }, [count, enabled, username, ownAccountId, activeAccountId, own, boxes, allAccounts, accountMailboxes, connected]);
 }

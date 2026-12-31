@@ -18,7 +18,7 @@ export interface AppBadgeWorkerState {
    * By the user name a push names its login with: the login's own JMAP account
    * and how much of `total` is its Inbox. Only logins the page counted.
    */
-  logins: Record<string, { accountId: string; unread: number }>;
+  logins: Record<string, { accountId: string; unread: number; boxes?: Record<string, number> }>;
 }
 
 /** One login whose own Inbox the badge counts. */
@@ -28,6 +28,8 @@ export interface AppBadgeShare {
   accountId: string | null | undefined;
   /** What the badge counts for it (0 while its folders aren't loaded). */
   unread: number;
+  /** Owni, 31 December 2026: the unread mail counted for each organization's mailbox the login opens, by its account. */
+  boxes?: Record<string, number>;
 }
 
 /**
@@ -46,7 +48,7 @@ export function buildAppBadgeWorkerState(
   const logins: AppBadgeWorkerState['logins'] = {};
   for (const share of shares) {
     if (!share.username || !share.accountId || (seen.get(share.username) ?? 0) > 1) continue;
-    logins[share.username] = { accountId: share.accountId, unread: share.unread };
+    logins[share.username] = { accountId: share.accountId, unread: share.unread, ...(share.boxes && Object.keys(share.boxes).length ? { boxes: share.boxes } : {}) };
   }
   return { enabled, total, logins };
 }

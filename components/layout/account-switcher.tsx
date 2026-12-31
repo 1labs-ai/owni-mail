@@ -30,6 +30,7 @@ import { toUnicodeDomain, toUnicodeEmail } from "@/lib/idn";
 import { buildSettingsPath } from "@/lib/deep-links";
 // Owni, 31 December 2026: the organization in the button, and "Change organization" in the menu.
 import { OrganizationMark, OrganizationRows } from "@/components/owni/organization";
+import { namedInboxes, useKnown } from "@/lib/owni/known-suite";
 import type { SuiteView } from "@/lib/owni/use-suite";
 import { isAllAccountsMailbox, useAllAccountsReachable, useMailCommand } from "@/hooks/use-all-accounts";
 
@@ -134,6 +135,8 @@ export function AccountSwitcher({
   const quota = useEmailStore((s) => s.quota);
   const tCommon = useTranslations("common");
   const ownMailboxes = useEmailStore((s) => s.mailboxes);
+  const known = useKnown((s) => s.known);
+  const organizationInboxes = useMemo(() => namedInboxes(ownMailboxes, known), [ownMailboxes, known]);
 
   const storedAccounts = useAccountStore((s) => s.accounts);
   const devicePolicy = useDesktopPolicy();
@@ -300,8 +303,9 @@ export function AccountSwitcher({
   // With several accounts every row carries the unread waiting in its Inbox, as Gmail and
   // Outlook show. A single account's count is already on its Inbox in the folder list.
   const severalAccounts = accounts.length > 1;
+  // Owni, 31 December 2026: with organizations' mailboxes in the list, every row says where the new mail is.
   const unreadFor = (account: AccountEntry) =>
-    !account.awaitingSignIn && (mvPopover || severalAccounts) ? inboxUnread(unreadByAccount[account.id]) : undefined;
+    !account.awaitingSignIn && (mvPopover || severalAccounts || (account.id === activeAccountId && organizationInboxes.length > 0)) ? inboxUnread(unreadByAccount[account.id]) : undefined;
   // The server is only worth a line when it is what tells two rows apart.
   const sharesAddress = (account: AccountEntry) => accountSharesAddress(account, accounts);
   const connectedIds = accounts.filter((account) => account.isConnected).map((account) => account.id);
@@ -586,7 +590,7 @@ export function AccountSwitcher({
             ))}
           </div>
 
-          {!mvPopover && suite && <OrganizationRows view={suite} close={closeMenu} />}
+          {!mvPopover && suite && <OrganizationRows view={suite} close={closeMenu} unread={(address) => <UnreadBadge count={organizationInboxes.find((one) => one.address === address)?.unread} />} />}
 
           {/* Mountain View: the account actions as rows closing the white card,
               then "Manage your account" and the storage in use as pills under it. */}

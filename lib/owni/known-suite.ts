@@ -27,6 +27,14 @@ export function namedMailboxAt(address: string | null | undefined, known = useKn
   return address && known && known.account === useAccountStore.getState().activeAccountId ? namedMailbox(known.suite, address) : null;
 }
 
+/** The inboxes of the organizations' own mailboxes the person opens, with the unread mail in each. Empty while no mailbox has a name. */
+export function namedInboxes(mailboxes: Mailbox[], known = useKnown.getState().known): { accountId: string; address: string; unread: number }[] {
+  return mailboxes.flatMap((one) => {
+    const box = one.isShared && one.role === "inbox" && one.accountId ? namedMailboxAt(one.accountName, known) : null;
+    return box ? [{ accountId: one.accountId!, address: box.address, unread: one.unreadEmails || 0 }] : [];
+  });
+}
+
 export type Shown = { mailboxes: Mailbox[]; selectedMailbox: string; selectedKeyword: string | null; scheduledAccountScope: string | null; viewingAccountId: string | null };
 /** The shared mailbox whose folder is open; undefined in the person's own, in a tag and in the views over several mailboxes. */
 function openShared(state: Shown): Mailbox | undefined {

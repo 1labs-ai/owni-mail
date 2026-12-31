@@ -2,7 +2,7 @@
 
 // Owni's change to Bulwark Webmail, 31 December 2026.
 // The organization in the box under the name, and the others to change to.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toUnicodeEmail } from "@/lib/idn";
 import { useOpenMailbox } from "@/lib/owni/open-mailbox";
 import { initials, organizationMailboxes, type SuiteOrganization } from "@/lib/owni/suite";
@@ -20,7 +20,7 @@ export function OrganizationMark({ organization, view, small }: { organization: 
 }
 
 /** "Change organization" in the account menu: the organizations with a mailbox of their own. The person's own mailbox is the account's row above. */
-export function OrganizationRows({ view, close }: { view: SuiteView; close: () => void }) {
+export function OrganizationRows({ view, close, unread }: { view: SuiteView; close: () => void; unread?: (address: string) => ReactNode }) {
   const open = useOpenMailbox(), others = organizationMailboxes(view.suite).filter(({ organization }) => organization.id !== view.organization?.id);
   if (!others.length) return null;
   return (
@@ -29,7 +29,7 @@ export function OrganizationRows({ view, close }: { view: SuiteView; close: () =
       {others.map(({ organization, address }) => (
         <button key={organization.id} type="button" role="menuitem" title={organization.name} onClick={() => { close(); open(address); }}>
           <OrganizationMark organization={organization} view={view} />
-          <span><b>{organization.name}</b><small>{toUnicodeEmail(address)}</small></span>
+          <span><span className="owni-named"><b>{organization.name}</b>{unread?.(address)}</span><small>{toUnicodeEmail(address)}</small></span>
         </button>
       ))}
     </div>

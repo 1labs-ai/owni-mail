@@ -75,6 +75,7 @@ This copy is changed by Owni. It is based on Bulwark Webmail 1.26.3
 - one light or dark choice shared with other Owni products
 - the person's organizations and apps from Owni Accounts, when OWNI_ACCOUNTS_URL is set
 - an organization's own mailbox under its name: its folders, search and sender only, while it is open
+- the unread number of the app counts organizations' own mailboxes too, and the account menu shows where the new mail is
 - list and message as two sheets
 
 Changed files carry a dated note that starts with "Owni".

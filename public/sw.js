@@ -1414,9 +1414,14 @@ async function appBadgeFromPush(accountId, accountLabel, inboxUnread) {
   const state = res ? await res.json() : null;
   if (!state || state.enabled !== true || !Number.isInteger(state.total)) return;
   const entry = state.logins && state.logins[accountLabel];
-  if (!entry || entry.accountId !== accountId || !Number.isInteger(entry.unread)) return;
-  const total = Math.max(0, state.total - entry.unread + inboxUnread);
-  const next = { ...state, total, logins: { ...state.logins, [accountLabel]: { ...entry, unread: inboxUnread } } };
+  if (!entry) return;
+  // Owni, 31 December 2026: an organization's mailbox the page counted has its own share.
+  const own = entry.accountId === accountId;
+  const before = own ? entry.unread : entry.boxes && Object.prototype.hasOwnProperty.call(entry.boxes, accountId) ? entry.boxes[accountId] : undefined;
+  if (!Number.isInteger(before)) return;
+  const total = Math.max(0, state.total - before + inboxUnread);
+  const share = own ? { ...entry, unread: inboxUnread } : { ...entry, boxes: { ...entry.boxes, [accountId]: inboxUnread } };
+  const next = { ...state, total, logins: { ...state.logins, [accountLabel]: share } };
   await cache.put(appBadgeKey(), new Response(JSON.stringify(next), { headers: { "Content-Type": "application/json" } }));
   if (total > 0) await nav.setAppBadge(total);
   else if (typeof nav.clearAppBadge === "function") await nav.clearAppBadge();
