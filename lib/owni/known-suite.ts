@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import type { Mailbox } from "@/lib/jmap/types";
 import { useAccountStore } from "@/stores/account-store";
-import { namedMailbox, type NamedMailbox, type Suite } from "./suite";
+import { namedMailbox, organizationMailboxes, type NamedMailbox, type Suite } from "./suite";
 
 export type Known = { account: string | null; address: string; suite: Suite; asked: string | null; slot: number | null } | null;
 export const useKnown = create<{ known: Known }>(() => ({ known: null }));
@@ -25,6 +25,22 @@ export function restoreKnown(account: string | null) {
 /** The organization's own mailbox with this address, for the active sign-in; null for the person's own and for any mailbox without a name. */
 export function namedMailboxAt(address: string | null | undefined, known = useKnown.getState().known): NamedMailbox | null {
   return address && known && known.account === useAccountStore.getState().activeAccountId ? namedMailbox(known.suite, address) : null;
+}
+
+/** Whether an address is offered in From: inside an organization's mailbox only its own, in the person's own none of an organization's mailbox. */
+export function offeredFrom(address: string, box: NamedMailbox | null, known = useKnown.getState().known): boolean {
+  const one = address.toLowerCase();
+  if (box) return box.addresses.includes(one);
+  return !known || known.account !== useAccountStore.getState().activeAccountId || !known.suite.mailboxes.some((other) => namedMailbox(known.suite, other.address)?.addresses.includes(one));
+}
+/**
+ * In the Owni Mac app the square at its top left says which organization is open, so Mail offers no other one.
+ * Only while the open mailbox is that organization's: else there must be a way to it.
+ */
+export function appChooses(known: Known, open: string | null, agent = typeof navigator === "undefined" ? "" : navigator.userAgent): boolean {
+  const asked = known?.asked?.toLowerCase();
+  if (!asked || !/\bOwniMac\//.test(agent)) return false;
+  return (organizationMailboxes(known!.suite).find((one) => one.organization.id.toLowerCase() === asked)?.organization.id ?? null) === open;
 }
 
 /** The inboxes of the organizations' own mailboxes the person opens, with the unread mail in each. Empty while no mailbox has a name. */

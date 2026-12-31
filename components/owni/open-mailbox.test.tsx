@@ -14,7 +14,7 @@ const { useEmailStore } = await import("@/stores/email-store");
 const { useReceivedBy } = await import("./received-by");
 const { readSuite } = await import("@/lib/owni/suite");
 const { askedMailbox, askedMailboxOpened, rememberOrganization, useSuite } = await import("@/lib/owni/use-suite");
-const { openSharedAddress, useAskedMailbox, useMailboxTakenAway } = await import("@/lib/owni/open-mailbox");
+const { openSharedAddress, pageLoad, useAskedMailbox, useMailboxTakenAway } = await import("@/lib/owni/open-mailbox");
 
 const A = "11111111-1111-4111-8111-111111111111", B = "22222222-2222-4222-8222-222222222222";
 const suiteWith = (named: boolean, birch = true) => readSuite({ organizations: [{ id: A, name: "Alder Studio" }, { id: B, name: "Birch Foods" }] }, { mailboxes: [
@@ -50,6 +50,25 @@ it("names the organization over its own mailbox only, in every folder of it, and
   fireEvent.click(back); expect(commands).toEqual(["account-inbox"]);
   show({ selectedMailbox: "in" }); expect(button()).toHaveTextContent("Mia Alder");
   show({ selectedMailbox: "c:in" }); expect(button()).toHaveTextContent("Mia Alder");
+});
+it("in the Mac app offers no other organization than the one of its square, but always a way to that one", async () => {
+  const agent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 OwniMac/2.2.3");
+  const rows = () => [screen.queryByTestId("account-option")?.textContent?.includes("Mia Alder") ?? false, !!screen.queryByText("Change organization")];
+  sessionStorage.setItem("owni_organization", B); render(<Page />); await settled(); fireEvent.click(button());
+  expect(rows()).toEqual([true, true]); // The square says Birch, but the person's own mailbox is open.
+  show({ selectedMailbox: "b:in" }); expect(rows()).toEqual([false, false]); expect(screen.getByTestId("manage-accounts")).toBeTruthy();
+  agent.mockReturnValue("Mozilla/5.0"); show({ selectedMailbox: "b:sent" }); show({ mailboxes: [own, ...birch] }); expect(rows()).toEqual([true, false]);
+  agent.mockRestore();
+});
+it("in the Mac app the person's own mailbox stands alone while the square says an organization without one", async () => {
+  const agent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 OwniMac/2.2.3");
+  sessionStorage.setItem("owni_organization", A); render(<Page />); await settled(); fireEvent.click(button());
+  expect(screen.getByTestId("account-option")).toHaveTextContent("Mia Alder"); expect(screen.queryByText("Change organization")).toBeNull(); agent.mockRestore();
+});
+it("loads the page again for a mailbox the person was let into after it was loaded", async () => {
+  const go = vi.spyOn(pageLoad, "go").mockImplementation(() => {}); show({ mailboxes: [own] }); render(<Page />); await settled(); fireEvent.click(button());
+  fireEvent.click(screen.getByRole("menuitem", { name: /Birch Foods/ })); expect(go).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/\\?organization=${B}$`))); expect(commands).toEqual([]);
+  show({ mailboxes: [own, ...birch] }); fireEvent.click(button()); fireEvent.click(screen.getByRole("menuitem", { name: /Birch Foods/ })); expect(go).toHaveBeenCalledTimes(1); expect(commands).toEqual(["owni-mailbox"]); go.mockRestore();
 });
 it("changes nothing while no mailbox is named", async () => {
   answer = suiteWith(false); render(<Page />); await settled();

@@ -176,7 +176,7 @@ import { useComposerClassification } from "./use-composer-classification";
 import { ComposerMailTips } from "./composer-mailtips";
 import { findComposeIdentityId, pickAutoFrom } from "@/lib/reply-identity";
 import { isReplyOnlyIdentity } from "@/lib/reply-only-identities";
-import { namedMailboxAt } from "@/lib/owni/known-suite";
+import { namedMailboxAt, offeredFrom } from "@/lib/owni/known-suite";
 import { noSenderText, ownAddressesIn, senderOf, useStartedIn } from "@/lib/owni/mailbox-sender";
 import { askReplyIdentity, hasReplyIdentityPlugins } from "@/lib/plugin-reply-identity";
 import { buildReplyRecipients, ownReplyAddresses } from "@/lib/reply-recipients";
@@ -1282,8 +1282,14 @@ export function EmailComposer({
     : initialData?.kind ?? (initialData?.inReplyTo?.length ? 'reply' : 'compose'));
   // The From list of a new message leaves out reply-only addresses, but
   // never the one it is sent from (a re-opened draft keeps its sender).
+  // Owni, 31 December 2026: each organization's mailbox offers its own addresses only. Another login's are left as they are.
+  // While no sender of the mailbox is known, all are offered: one has to be picked by hand.
+  const ofThisMailbox = (identity: Identity) => {
+    const login = stripCrossAccountIdentityPrefix(identity.id).localAccountId;
+    return (!!login && login !== composerAccountIdRef.current) || (!!ownBox && !boxSender) || offeredFrom(identity.email, ownBox);
+  };
   const listedInFrom = (identity: Identity) =>
-    titleMode !== 'compose' || identity.id === fromFieldId || offeredForNewMail(identity);
+    identity.id === fromFieldId || (ofThisMailbox(identity) && (titleMode !== 'compose' || offeredForNewMail(identity)));
   // Classification label (enterprise pack): the labels of the account and
   // identity the message goes out from; replies and forwards start with
   // the original's label, re-opened drafts with theirs.

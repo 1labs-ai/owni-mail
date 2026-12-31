@@ -51,6 +51,15 @@ it("starts a new mail from the open mailbox, without the person's signature", ()
   render(<EmailComposer composeFromAccountEmail={HELLO} />);
   expect(from()).toBe("Birch Foods <hello@birch.example>"); expect(missing()).toBeNull(); expect(document.body.textContent).not.toContain("Mia signs");
 });
+it("offers in From only the addresses of the mailbox the text was started in", () => {
+  const offered = () => [...(screen.getByTestId("composer-from") as HTMLSelectElement).options].map((one) => one.textContent).filter((one) => one?.includes("@"));
+  render(<EmailComposer composeFromAccountEmail={HELLO} />); expect(offered()).toEqual(["Birch Foods <hello@birch.example>", "Birch Orders <orders@birch.example>"]); cleanup();
+  const other = { ...mia, id: "m2", email: "mia@else.example" }; people(mia, other, hello, orders);
+  render(<EmailComposer />); expect(offered()).toEqual(["Mia Alder <mia@alder.example>", "Mia Alder <mia@else.example>"]); cleanup();
+  render(<EmailComposer mode="reply" replyTo={{ ...mail("orders@birch.example"), sharedMailboxEmail: undefined }} />);
+  expect(from()).toBe("Birch Orders <orders@birch.example>"); expect(offered()).not.toContain("Birch Foods <hello@birch.example>"); cleanup();
+  know(false); render(<EmailComposer />); expect(offered()).toHaveLength(4);
+});
 it("answers and forwards from the address the mail came to, else from the mailbox's own", () => {
   for (const mode of ["reply", "replyAll", "forward"] as const) {
     for (const [to, wanted] of [["orders@birch.example", "Birch Orders <orders@birch.example>"], ["list@else.example", "Birch Foods <hello@birch.example>"], ["mia@alder.example", "Birch Foods <hello@birch.example>"]]) {

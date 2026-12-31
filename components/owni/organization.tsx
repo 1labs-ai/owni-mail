@@ -27,7 +27,7 @@ export function OrganizationRows({ view, close, unread }: { view: SuiteView; clo
     <div className="owni-organizations" role="group" aria-label="Change organization">
       <p aria-hidden="true">Change organization</p>
       {others.map(({ organization, address }) => (
-        <button key={organization.id} type="button" role="menuitem" title={organization.name} onClick={() => { close(); open(address); }}>
+        <button key={organization.id} type="button" role="menuitem" title={organization.name} onClick={() => { close(); open(address, organization.id); }}>
           <OrganizationMark organization={organization} view={view} />
           <span><span className="owni-named"><b>{organization.name}</b>{unread?.(address)}</span><small>{toUnicodeEmail(address)}</small></span>
         </button>

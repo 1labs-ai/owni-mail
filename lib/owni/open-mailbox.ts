@@ -5,6 +5,7 @@
 // Here is which one is open, how to open another, and what happens when it is taken away.
 import { useEffect, useRef } from "react";
 import { useMailCommand } from "@/hooks/use-all-accounts";
+import { withBasePath } from "@/lib/browser-navigation";
 import type { Mailbox } from "@/lib/jmap/types";
 import { useAuthStore } from "@/stores/auth-store";
 import { useEmailStore } from "@/stores/email-store";
@@ -31,10 +32,18 @@ export function takeWantedInbox(folders: Mailbox[]): string | null {
   wanted = null;
   return address ? inboxOf(folders, address)?.id ?? null : null;
 }
-/** Opens the inbox of a shared mailbox, from any page. */
-export function useOpenMailbox(): (address: string) => void {
+export const pageLoad = { go: (address: string) => location.assign(address) };
+/**
+ * Opens the inbox of a shared mailbox, from any page. One the person was let into after this page was loaded has no folders
+ * here yet, and no sender either: then the page is loaded again, on that organization. A text not saved is asked about as always.
+ */
+export function useOpenMailbox(): (address: string, organization?: string) => void {
   const command = useMailCommand();
-  return (address) => { wanted = address; command("owni-mailbox"); };
+  return (address, organization) => {
+    const { mailboxes } = useEmailStore.getState();
+    if (organization && mailboxes.length && !inboxOf(mailboxes, address)) return pageLoad.go(withBasePath(`/?organization=${organization}`));
+    wanted = address; command("owni-mailbox");
+  };
 }
 
 const SETTLED = 1500, TRIES = 10;

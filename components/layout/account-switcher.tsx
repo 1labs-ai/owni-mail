@@ -30,7 +30,7 @@ import { toUnicodeDomain, toUnicodeEmail } from "@/lib/idn";
 import { buildSettingsPath } from "@/lib/deep-links";
 // Owni, 31 December 2026: the organization in the button, and "Change organization" in the menu.
 import { OrganizationMark, OrganizationRows } from "@/components/owni/organization";
-import { namedInboxes, useKnown } from "@/lib/owni/known-suite";
+import { appChooses, namedInboxes, useKnown } from "@/lib/owni/known-suite";
 import type { SuiteView } from "@/lib/owni/use-suite";
 import { isAllAccountsMailbox, useAllAccountsReachable, useMailCommand } from "@/hooks/use-all-accounts";
 
@@ -288,6 +288,8 @@ export function AccountSwitcher({
   // Owni: the button names the address and the organization, as in our other products.
   const organization = allAccountsOn ? null : suite?.organization ?? null;
   const organizationAddress = toUnicodeEmail(suite?.mailbox || "");
+  // Owni, 31 December 2026: in the Mac app its own square changes the organization.
+  const chosenByApp = !!suite && appChooses(known, organization?.id ?? null);
   const displayEmail = toUnicodeEmail(activeAccount?.email || activeAccount?.username || "");
 
   // Mountain View leads its popover with the account you are already in - large avatar,
@@ -296,7 +298,7 @@ export function AccountSwitcher({
   // choice can be made without visiting each account in turn.
   const listedAccounts = mvPopover
     ? displayAccounts.filter((account) => account.id !== activeAccountId)
-    : displayAccounts;
+    : chosenByApp && organization ? displayAccounts.filter((account) => account.id !== activeAccountId) : displayAccounts;
   const unreadByAccount: Record<string, Mailbox[] | undefined> = activeAccountId
     ? { ...accountMailboxes, [activeAccountId]: ownMailboxes }
     : accountMailboxes;
@@ -450,7 +452,7 @@ export function AccountSwitcher({
             className={cn(
               "py-1 max-h-64 overflow-y-auto",
               mvPopover && "bg-background border-t border-border/60 max-h-none",
-              mvPopover && listedAccounts.length === 0 && "hidden"
+              listedAccounts.length === 0 && !allAccountsReachable && !waiting.length && "hidden"
             )}
           >
             {allAccountsReachable && (
@@ -590,7 +592,7 @@ export function AccountSwitcher({
             ))}
           </div>
 
-          {!mvPopover && suite && <OrganizationRows view={suite} close={closeMenu} unread={(address) => <UnreadBadge count={organizationInboxes.find((one) => one.address === address)?.unread} />} />}
+          {!mvPopover && suite && !chosenByApp && <OrganizationRows view={suite} close={closeMenu} unread={(address) => <UnreadBadge count={organizationInboxes.find((one) => one.address === address)?.unread} />} />}
 
           {/* Mountain View: the account actions as rows closing the white card,
               then "Manage your account" and the storage in use as pills under it. */}
