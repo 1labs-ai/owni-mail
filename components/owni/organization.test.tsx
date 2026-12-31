@@ -7,7 +7,7 @@ import { takeWantedInbox } from "@/lib/owni/open-mailbox";
 import { logoAddress, readSuite } from "@/lib/owni/suite";
 import type { SuiteView } from "@/lib/owni/use-suite";
 import { AppsMenu } from "./apps-menu";
-import { OrganizationMark, OrganizationRows } from "./organization";
+import { OpenMailboxLine, OrganizationMark, OrganizationRows } from "./organization";
 
 const id = (n: number) => `${n}1111111-1111-4111-8111-111111111111`;
 const app = (key: string, n: number) => ({ key, name: "Owni " + key, line: key + " line", url: `https://${key}.example/?organization=${id(n)}` });
@@ -55,4 +55,9 @@ it("says whose apps it lists when the mailbox's organization is not known, and c
   expect(screen.getByText("Apps in Alder Studio")).toBeTruthy(); fireEvent.click(screen.getByRole("menuitem", { name: /Birch Foods/ }));
   expect(screen.getByText("Apps in Birch Foods")).toBeTruthy(); expect(screen.queryByText("Owni connect")).toBeNull();
   expect(container.querySelector("owni-switcher")).toBeTruthy();
+});
+it("names the open organization's mailbox and folder on a phone, and says nothing in the person's own", () => {
+  const { container, rerender } = render(<OpenMailboxLine view={{ ...view, organization: suite.organizations[1], mailbox: "hello@birch.example" }} folder="Inbox" />);
+  expect(container.textContent).toBe("Inboxhello@birch.example");
+  for (const own of [null, { ...view, organization: null }, view]) { rerender(<OpenMailboxLine view={own} folder="Inbox" />); expect(container.innerHTML).toBe(""); }
 });

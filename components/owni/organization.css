@@ -13,3 +13,7 @@
 .owni-named { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .owni-organizations small { font-size: 12px; color: var(--color-muted-foreground); }
 .owni-received { display: inline-flex; flex: none; align-items: center; gap: 6px; max-width: 220px; padding: 2px 9px 2px 3px; border: 1px solid var(--color-border); border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--color-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.owni-open-mailbox { display: flex; flex: none; align-items: baseline; gap: 8px; min-width: 0; padding: 8px 16px; border-bottom: 1px solid var(--color-border); background: var(--color-background); font-size: 13px; }
+.owni-open-mailbox b { flex: none; max-width: 50%; font-weight: 600; color: var(--color-foreground); }
+.owni-open-mailbox span { min-width: 0; color: var(--color-muted-foreground); }
+.owni-open-mailbox :is(b, span) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

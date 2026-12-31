@@ -12,6 +12,9 @@ import { cn } from "@/lib/cn";
 import { useTranslations } from "next-intl";
 import { AccountSwitcher } from "@/components/layout/account-switcher";
 import { PhoneHeaderMenu } from "@/components/layout/phone-header-actions";
+// Owni, 31 December 2026: the open organization's logo in the account button, and its mailbox named above the list.
+import { OpenMailboxLine } from "@/components/owni/organization";
+import { useKnownSuite } from "@/lib/owni/use-suite";
 
 interface MobileHeaderProps {
   title: string;
@@ -58,9 +61,10 @@ export function MobileHeader({
   // there, so we additionally hide via JS when the surrounding pane is
   // desktop-sized. Outside of Pro this still returns the viewport value.
   const isPaneDesktop = useIsDesktop();
+  const suite = useKnownSuite();
   if (isPaneDesktop) return null;
 
-  return (
+  return (<>
     <header
       data-mobile-mail-header=""
       data-plugin-list-avoid=""
@@ -142,8 +146,10 @@ export function MobileHeader({
           variant="header"
           onSelectAllInboxes={onSelectAllInboxes}
           allInboxesSelected={allInboxesSelected}
+          suite={suite}
         />
       </div>
     </header>
-  );
+    {!allInboxesSelected && <OpenMailboxLine view={suite} folder={title} />}
+  </>);
 }

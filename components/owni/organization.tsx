@@ -36,6 +36,16 @@ export function OrganizationRows({ view, close, unread }: { view: SuiteView; clo
   );
 }
 
+/** On a phone, above the list: which organization's mailbox is open, and its folder. Nothing in the person's own mailbox. */
+export function OpenMailboxLine({ view, folder }: { view: SuiteView | null; folder: string }) {
+  if (!view?.organization || !view.mailbox) return null;
+  return (
+    <div className="owni-open-mailbox" title={view.organization.name}>
+      <b dir="auto">{folder}</b><span dir="auto">{toUnicodeEmail(view.mailbox)}</span>
+    </div>
+  );
+}
+
 export function RememberOrganization() {
   useEffect(() => rememberOrganization(true), []);
   return null;
