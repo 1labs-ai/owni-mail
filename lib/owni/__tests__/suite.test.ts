@@ -42,7 +42,7 @@ it("shows only complete organizations, and never guesses which one is open", () 
   expect(appsOrganization(suite, null, null)?.name).toBe("Alder Studio");
   expect(suite.organizations[1].apps.some((app) => app.key === "mail")).toBe(false); expect(appsOrganization(suite, null, B)?.name).toBe("Alder Studio");
   expect(appsOrganization(suite, null, "44444444-4444-4444-8444-444444444444")?.name).toBe("Alder Studio");
-  expect(readSuite("nonsense")).toEqual({ organizations: [], mailboxes: [], accountsUrl: null });
+  expect(readSuite("nonsense")).toEqual({ organizations: [], mailboxes: [], mailboxesKnown: false, accountsUrl: null });
 });
 it("names a mailbox only when Accounts says so and nothing in it speaks against it", () => {
   const at = (address: string, organization = B) => ({ address, organization });

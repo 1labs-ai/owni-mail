@@ -196,6 +196,7 @@ describe("PushNotificationPrompt", () => {
       accountLabel: "alice@example.com",
       inboxOnly: false,
       mutes: { accounts: [], mailboxes: {} },
+      organizations: null, // Owni: nothing known of organizations' mailboxes.
     });
     expect(screen.queryByText("title")).not.toBeInTheDocument();
   });

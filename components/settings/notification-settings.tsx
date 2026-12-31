@@ -33,6 +33,7 @@ import {
 } from '@/lib/web-push';
 import { webPushErrorKey } from '@/lib/web-push-errors';
 import type { PushDevice } from '@/lib/web-push';
+import { pushedOrganizations } from '@/lib/owni/pushed-organizations';
 import { IS_LITE } from '@/lib/lite';
 import { useNoThirdPartyTraffic } from '@/hooks/use-third-party-mode';
 import { useLatestRequest } from '@/hooks/use-latest-request';
@@ -230,6 +231,7 @@ export function NotificationSettings() {
         forceRecreate,
         inboxOnly: pushNotifyInboxOnly,
         mutes: useSettingsStore.getState().notificationMutes,
+        organizations: pushedOrganizations(client, useAuthStore.getState().activeAccountId ?? null),
       });
       setPushStatus({ kind: 'enabled' });
     } catch (err) {
@@ -264,6 +266,7 @@ export function NotificationSettings() {
       accountLabel: username ?? undefined,
       inboxOnly: pushNotifyInboxOnly,
       mutes: useSettingsStore.getState().notificationMutes,
+      organizations: pushedOrganizations(client, useAuthStore.getState().activeAccountId ?? null),
     })
       .then(() => { if (!cancelled) setPushStatus({ kind: 'enabled' }); })
       .catch((err) => {

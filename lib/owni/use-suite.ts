@@ -67,8 +67,11 @@ export function useSuite(): SuiteView | null {
         // Refused: nothing of an earlier answer stays. Not reachable: it does.
         if ([401, 403, 404].includes(response.status)) return setKnown(null);
         if (!response.ok) return;
-        const suite = (await response.json()) as Suite;
+        let suite = (await response.json()) as Suite;
         if (over) return;
+        // The organizations came without the mailboxes: the earlier list stays, or a mail would start from the person's address.
+        const earlier = useKnown.getState().known;
+        if (!suite.mailboxesKnown && earlier?.account === account && earlier.suite.mailboxesKnown) suite = { ...suite, mailboxes: earlier.suite.mailboxes, mailboxesKnown: true };
         setKnown({ account, address, suite, asked: askedOrganization(), slot });
       } catch { /* Mail works without it. */ }
     };

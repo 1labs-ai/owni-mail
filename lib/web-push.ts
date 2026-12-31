@@ -7,6 +7,7 @@
 import type { IJMAPClient } from '@/lib/jmap/client-interface';
 import { isDesktopApp } from '@/lib/desktop/bridge';
 import type { Mailbox } from '@/lib/jmap/types';
+import { noteOrganizations, organizationsChanged } from '@/lib/owni/pushed-organizations';
 import type { EmailPushConfig } from '@/lib/jmap/core/push-subscriptions';
 import { isJmapSetError, jmapErrorType } from '@/lib/jmap/core/errors';
 import { WebPushStepError } from '@/lib/web-push-errors';
@@ -334,6 +335,9 @@ export interface EnableWebPushParams {
   inboxOnly: boolean;
   // Muted accounts and folders, settings-store's notificationMutes (#1169).
   mutes?: NotificationMutes;
+  // Owni, 31 December 2026: the organizations' mailboxes the login opens now
+  // (lib/owni/pushed-organizations.ts); noted with a new registration.
+  organizations?: string | null;
 }
 
 export interface EnableWebPushResult {
@@ -771,6 +775,9 @@ async function enableWebPushForThisTab(
   const emailPush = serverSupportsEmailPush(params.client)
     ? await buildEmailPushConfig(params.client, params.inboxOnly, params.mutes)
     : null;
+  // Owni: a re-sync replaces the record when those mailboxes changed. Asked here,
+  // in this tab's turn: another tab may just have done it.
+  const organizationsMoved = !!params.onlyIfStillOn && organizationsChanged(accountId, params.organizations);
   const subIdKey = subscriptionIdKey(accountId);
   const storedServerId = localStorage.getItem(subIdKey);
   let replacedServerId: string | null = null;
@@ -783,7 +790,7 @@ async function enableWebPushForThisTab(
       const emptyTypesUntried = emailPush !== null
         && sameTypes(match.types, PUSH_TYPES)
         && !localStorage.getItem(emptyTypesTriedKey(accountId));
-      if (!params.forceRecreate && !emptyTypesUntried) {
+      if (!params.forceRecreate && !organizationsMoved && !emptyTypesUntried) {
         const refreshed = await refreshSubscriptionExpires(params.client, match, emailPush);
         if (refreshed) {
           // Unless it moved, which goes the other way, this is where it lives.
@@ -869,6 +876,7 @@ async function enableWebPushForThisTab(
   }
   const previousRelay = localStorage.getItem(relayBaseKey(accountId));
   localStorage.setItem(subIdKey, serverAssignedId);
+  noteOrganizations(accountId, params.organizations);
   localStorage.setItem(relayBaseKey(accountId), relayBaseUrl);
   if (replacedServerId) {
     await params.client.destroyPushSubscription(replacedServerId).catch(() => undefined);
@@ -946,6 +954,7 @@ async function disableWebPushForThisTab(params: DisableWebPushParams, accountId:
   }
   localStorage.removeItem(subIdKey);
   localStorage.removeItem(relayBaseKey(accountId));
+  noteOrganizations(accountId, null);
   localStorage.removeItem(endpointKey(accountId));
   await forgetRelayRegistration(accountId);
 
@@ -1121,6 +1130,8 @@ export interface ResyncWebPushParams {
   // Skip the once-a-day limit: the filter itself changed (a folder was
   // muted) and has to reach the server now.
   force?: boolean;
+  // See EnableWebPushParams.
+  organizations?: string | null;
 }
 
 /**
@@ -1141,7 +1152,7 @@ export function resyncWebPush(params: ResyncWebPushParams): Promise<boolean> {
   if (!accountId) return Promise.resolve(false);
   const pending = inFlightResync.get(accountId);
   if (pending) {
-    if (!params.force) return pending;
+    if (!params.force && !organizationsChanged(accountId, params.organizations)) return pending;
     // The filter changed while a re-sync runs: send it once that one is done.
     return pending.then(() => resyncWebPush(params));
   }
@@ -1186,7 +1197,9 @@ async function runResync(accountId: string, params: ResyncWebPushParams): Promis
       (registeredWith !== null && registeredWith !== current)
       || (noThirdPartyTraffic() && (registeredWith === null || isBuiltInHost(registeredWith)) && !isBuiltInHost(current))
     );
-    if (!moved && !params.force && !(await resyncDue(accountId))) return false;
+    // Owni: a real change goes at once, but after a failure it waits like any other.
+    const changed = organizationsChanged(accountId, params.organizations) && lastResync.get(accountId)?.ok !== false;
+    if (!moved && !params.force && !changed && !(await resyncDue(accountId))) return false;
     await enableWebPush({
       client: params.client,
       onlyIfStillOn: true,
@@ -1195,6 +1208,7 @@ async function runResync(accountId: string, params: ResyncWebPushParams): Promis
       accountLabel: params.accountLabel,
       inboxOnly: params.inboxOnly,
       mutes: params.mutes,
+      organizations: params.organizations,
     });
     lastResync.set(accountId, { at: Date.now(), ok: true });
     return true;

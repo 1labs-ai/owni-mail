@@ -19,6 +19,8 @@ import {
   resyncWebPush,
   waitForWebPushResync,
 } from "@/lib/web-push";
+import { useKnown } from "@/lib/owni/known-suite";
+import { pushedOrganizations } from "@/lib/owni/pushed-organizations";
 import { webPushErrorKey } from "@/lib/web-push-errors";
 import { resolveActiveRelayUrl } from "@/lib/push-relays";
 import { productName } from "@/lib/product-name";
@@ -124,6 +126,7 @@ export function PushNotificationPrompt() {
   );
 
   const accountId = client?.getAccountId() ?? null;
+  const activeLogin = useAuthStore((state) => state.activeAccountId);
   // Empty when no relay may be used (third-party traffic off, no own relay).
   const relayBaseUrl = resolveActiveRelayUrl(policy, userPushRelayUrl);
 
@@ -179,6 +182,7 @@ export function PushNotificationPrompt() {
           inboxOnly: pushNotifyInboxOnly,
           mutes: useSettingsStore.getState().notificationMutes,
           force,
+          organizations: target.client === client ? pushedOrganizations(client, useAccountStore.getState().activeAccountId) : null,
         });
       }
     };
@@ -225,6 +229,7 @@ export function PushNotificationPrompt() {
           inboxOnly: useSettingsStore.getState().pushNotifyInboxOnly,
           mutes: useSettingsStore.getState().notificationMutes,
           force: true,
+          organizations: target.client === client ? pushedOrganizations(client, useAccountStore.getState().activeAccountId) : null,
         });
       }
     }, MUTES_RESYNC_DELAY_MS);
@@ -235,6 +240,23 @@ export function PushNotificationPrompt() {
     // Only a change of the mutes should send an update; the rest is read live.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mutesKey]);
+
+  // Owni, 31 December 2026: the organizations' mailboxes the person opens. When Accounts says others than this
+  // browser was registered with, resyncWebPush makes a new registration. It does so only where notifications are on.
+  const known = useKnown((state) => state.known);
+  const organizations = client && isAuthenticated && !isDemoMode ? pushedOrganizations(client, activeLogin ?? null, known) : null;
+  useEffect(() => {
+    if (organizations === null || !policyReady || !client) return;
+    void resyncWebPush({
+      client,
+      relayBaseUrl,
+      accountLabel: username ?? undefined,
+      inboxOnly: useSettingsStore.getState().pushNotifyInboxOnly,
+      mutes: useSettingsStore.getState().notificationMutes,
+      organizations,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only for other mailboxes; the rest is read live
+  }, [organizations, policyReady]);
 
   useEffect(() => {
     let cancelled = false;
@@ -306,6 +328,7 @@ export function PushNotificationPrompt() {
         accountLabel: username ?? undefined,
         inboxOnly: pushNotifyInboxOnly,
         mutes: useSettingsStore.getState().notificationMutes,
+        organizations: pushedOrganizations(client, activeLogin ?? null),
       });
       setShowPrompt(false);
     } catch (err) {

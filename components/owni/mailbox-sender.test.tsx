@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn() }), usePathname: () => "/" }));
+vi.mock("@/hooks/use-config", async (original) => { const real = await original<{ useConfig: () => object }>(); return { ...real, useConfig: () => ({ ...real.useConfig(), owniAccounts: true }) }; });
 vi.mock("@/components/email/rich-text-editor", () => ({ RichTextEditor: ({ content }: { content?: string }) => <div data-testid="body">{content}</div> }));
 vi.mock("@/components/plugins/plugin-slot", () => ({ PluginSlot: () => null }));
 vi.mock("@/components/tour/tour-provider", () => ({ useTour: () => ({ startTour: vi.fn(), resetTourCompletion: vi.fn(), activeTour: null, endTour: vi.fn(), registerStep: vi.fn() }) }));
@@ -153,4 +154,21 @@ it("shows in the list where the new mail is, and nothing new without a named mai
   open("in"); const named = rows();
   expect(named.find((row) => row?.includes("Birch Foods"))).toContain("Birch Foods2"); expect(named.find((row) => row?.includes("mia@"))).toContain("14");
   know(false); expect(rows().join()).not.toMatch(/14|Birch/);
+});
+
+it("knows which organizations' mailboxes a device should hear of, named or not", async () => {
+  const { pushedOrganizations } = await import("@/lib/owni/pushed-organizations"); let given = ["a", "b"];
+  const all = [{ id: "a", name: "mia@alder.example" }, { id: "b", name: "Hello@birch.example" }, { id: "c", name: "else@cedar.example" }];
+  const client = { getSharedAccounts: () => all.filter((one) => given.includes(one.id)), hasAccountCapability: () => true } as never;
+  expect(pushedOrganizations(client, "a")).toBe("b"); know(false); expect(pushedOrganizations(client, "a")).toBe("b");
+  given = ["a", "c"]; expect(pushedOrganizations(client, "a")).toBe("");
+  expect(pushedOrganizations(client, "other")).toBeNull(); act(() => setKnown(null)); expect(pushedOrganizations(client, "a")).toBeNull();
+});
+it("keeps the mailboxes when Accounts answers without them, so the sender stays right", async () => {
+  const { useSuite } = await import("@/lib/owni/use-suite");
+  const bare = readSuite({ organizations: [{ id: B, name: "Birch Foods", products: [] }] }, null); expect(bare.mailboxesKnown).toBe(false);
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(bare), { status: 200 })));
+  const Load = () => { useSuite(); return null; };
+  render(<Load />); await waitFor(() => expect(useKnown.getState().known?.suite.organizations).toHaveLength(1));
+  expect(useKnown.getState().known?.suite.mailboxes).toHaveLength(2); vi.unstubAllGlobals();
 });

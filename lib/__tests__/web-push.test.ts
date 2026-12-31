@@ -2032,3 +2032,77 @@ describe('EMAIL_PUSH_PROPERTIES', () => {
     expect([...EMAIL_PUSH_PROPERTIES]).toEqual(['id', 'threadId']);
   });
 });
+
+// Owni, 31 December 2026: the server fixes which mailboxes a registration covers when it is made.
+describe("a registration whose organizations' mailboxes changed (Owni)", () => {
+  const NOTED = `bulwark.push.organizations.v1.${ACCOUNT_ID}`;
+  const registered = (noted?: string) => {
+    installPushBrowser();
+    installFetch({ [THIS_DEVICE]: true });
+    localStorage.setItem(DEVICE_KEY, THIS_DEVICE); localStorage.setItem(SUB_KEY, 'push-mine'); localStorage.setItem(RELAY_BASE_KEY, RELAY);
+    localStorage.setItem(EMPTY_TYPES_TRIED_KEY, '1');
+    if (noted) localStorage.setItem(NOTED, noted);
+    return makeClient([sub('push-mine', THIS_DEVICE)], { emailPushCapability: true });
+  };
+  const resync = (client: IJMAPClient, organizations: string | null) => resyncWebPush({ client, relayBaseUrl: RELAY, inboxOnly: false, organizations });
+
+  it('is made anew once when one was added, and the old one goes only when the new one works', async () => {
+    const client = registered();
+    const goneAtVerify: string[][] = [];
+    (client.verifyPushSubscription as ReturnType<typeof vi.fn>).mockImplementation(async () => { goneAtVerify.push([...client.destroyed]); });
+    await resync(client, null);
+    expect(createCalls(client)).toHaveLength(0);
+    await resync(client, GROUP_ACCOUNT_ID); // Also within the day of the last re-sync.
+    expect(createCalls(client)).toHaveLength(1);
+    expect(goneAtVerify).toEqual([[]]);
+    expect(client.destroyed).toEqual(['push-mine']);
+    expect(localStorage.getItem(NOTED)).toBe(GROUP_ACCOUNT_ID);
+    expect(localStorage.getItem(SUB_KEY)).toBe('push-new');
+    await resync(client, GROUP_ACCOUNT_ID);
+    await resync(client, null);
+    expect(createCalls(client)).toHaveLength(1);
+  });
+
+  it('is made anew when one was taken away, and not when nothing is known or nothing changed', async () => {
+    const client = registered(GROUP_ACCOUNT_ID);
+    await resync(client, null);
+    await resync(client, GROUP_ACCOUNT_ID);
+    expect(createCalls(client)).toHaveLength(0);
+    await resync(client, '');
+    expect(createCalls(client)).toHaveLength(1);
+    expect(localStorage.getItem(NOTED)).toBeNull();
+  });
+
+  it('stays for somebody without such a mailbox', async () => {
+    const client = registered();
+    await resync(client, '');
+    expect(createCalls(client)).toHaveLength(0);
+    expect(client.destroyed).toEqual([]);
+  });
+
+  it.each(['verify', 'quota'])('keeps the old one when the new one fails (%s), and does not try again at once', async (refusal) => {
+    const client = registered();
+    if (refusal === 'verify') (client.verifyPushSubscription as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('no'));
+    else (client.createPushSubscription as ReturnType<typeof vi.fn>).mockRejectedValue(jmapSetError('full', OVER_QUOTA));
+    await resync(client, GROUP_ACCOUNT_ID);
+    await resync(client, GROUP_ACCOUNT_ID);
+    expect(client.createPushSubscription).toHaveBeenCalledTimes(1);
+    expect(client.destroyed).not.toContain('push-mine');
+    expect(localStorage.getItem(SUB_KEY)).toBe('push-mine');
+    expect(localStorage.getItem(NOTED)).toBeNull();
+  });
+
+  it('is not made where notifications are off or not allowed, and nobody is asked', async () => {
+    const client = registered();
+    const requestPermission = vi.fn();
+    const allow = (permission: string) => {
+      for (const at of [window, globalThis]) (at as unknown as { Notification: unknown }).Notification = { permission, requestPermission };
+    };
+    for (const permission of ['default', 'denied']) { allow(permission); await resync(client, GROUP_ACCOUNT_ID); }
+    allow('granted');
+    localStorage.removeItem(SUB_KEY);
+    await resync(client, GROUP_ACCOUNT_ID);
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(createCalls(client)).toHaveLength(0);
+  });
+});

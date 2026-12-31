@@ -5,7 +5,7 @@ export interface SuiteApp { key: string; name: string; line: string; url: string
 export interface SuiteOrganization { id: string; name: string; logo: string | null; apps: SuiteApp[] }
 /** `named`: all mail in this mailbox is the organization's, so its name may stand over it. Only Accounts says so. */
 export interface OwniMailbox { organization: string; shared: boolean; named: boolean; address: string; addresses: { address: string; organization: string }[] }
-export interface Suite { organizations: SuiteOrganization[]; mailboxes: OwniMailbox[]; accountsUrl: string | null }
+export interface Suite { organizations: SuiteOrganization[]; mailboxes: OwniMailbox[]; /** False when Accounts did not answer about them: then none in the list says nothing. */ mailboxesKnown: boolean; accountsUrl: string | null }
 
 export const ORGANIZATION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -26,6 +26,7 @@ export function readSuite(answer: unknown, boxes?: unknown): Suite {
   const data = (answer && typeof answer === "object" ? answer : {}) as Record<string, unknown>;
   return {
     accountsUrl: webAddress(data.accounts_url),
+    mailboxesKnown: Array.isArray((boxes as Record<string, unknown> | null | undefined)?.mailboxes),
     mailboxes: rows((boxes as Record<string, unknown> | null | undefined)?.mailboxes).flatMap((row) => {
       const organization = text(row.organization).toLowerCase(), address = text(row.address).toLowerCase();
       if (!ORGANIZATION_ID.test(organization) || !address) return [];
