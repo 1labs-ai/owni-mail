@@ -3,7 +3,9 @@
 // Owni's change to Bulwark Webmail, 31 December 2026.
 // The organization in the box under the name, and the others to change to.
 import { useEffect, useState } from "react";
-import { initials, organizationLink, type SuiteOrganization } from "@/lib/owni/suite";
+import { toUnicodeEmail } from "@/lib/idn";
+import { useOpenMailbox } from "@/lib/owni/open-mailbox";
+import { initials, organizationMailboxes, type SuiteOrganization } from "@/lib/owni/suite";
 import { rememberOrganization, type SuiteView } from "@/lib/owni/use-suite";
 import "./organization.css";
 
@@ -17,28 +19,24 @@ export function OrganizationMark({ organization, view, small }: { organization: 
   );
 }
 
-/** "Change organization" in the account menu: ordinary links, so an unsent mail asks before the page is left. */
-export function OrganizationRows({ view }: { view: SuiteView }) {
-  // Another organization is offered only once its mail is a mailbox of its own.
-  const others = !view.organization ? [] : view.suite.organizations.flatMap((organization) => {
-    const link = organization.id === view.organization!.id ? null : organizationLink(organization);
-    return link ? [{ organization, ...link }] : [];
-  });
+/** "Change organization" in the account menu: the organizations with a mailbox of their own. The person's own mailbox is the account's row above. */
+export function OrganizationRows({ view, close }: { view: SuiteView; close: () => void }) {
+  const open = useOpenMailbox(), others = organizationMailboxes(view.suite).filter(({ organization }) => organization.id !== view.organization?.id);
   if (!others.length) return null;
   return (
     <div className="owni-organizations" role="group" aria-label="Change organization">
       <p aria-hidden="true">Change organization</p>
-      {others.map(({ organization, url, opens }) => (
-        <a key={organization.id} href={url} role="menuitem" title={organization.name}>
+      {others.map(({ organization, address }) => (
+        <button key={organization.id} type="button" role="menuitem" title={organization.name} onClick={() => { close(); open(address); }}>
           <OrganizationMark organization={organization} view={view} />
-          <span><b>{organization.name}</b>{opens && <small>Opens {opens}</small>}</span>
-        </a>
+          <span><b>{organization.name}</b><small>{toUnicodeEmail(address)}</small></span>
+        </button>
       ))}
     </div>
   );
 }
 
 export function RememberOrganization() {
-  useEffect(rememberOrganization, []);
+  useEffect(() => rememberOrganization(true), []);
   return null;
 }

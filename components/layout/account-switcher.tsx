@@ -182,7 +182,7 @@ export function AccountSwitcher({
     if (accountId === activeAccountId) {
       // Stops a switch away from it that is still running.
       void switchAccount(accountId);
-      if (!allAccountsOn) return;
+      if (!allAccountsOn && !organization) return; // Owni: also back from an organization's mailbox.
       setOpen(false);
       runMailCommand("account-inbox");
       return;
@@ -284,6 +284,7 @@ export function AccountSwitcher({
   const displaySubtitle = allAccountsOn ? "" : toUnicodeEmail(activeText?.subtitle || "");
   // Owni: the button names the address and the organization, as in our other products.
   const organization = allAccountsOn ? null : suite?.organization ?? null;
+  const organizationAddress = toUnicodeEmail(suite?.mailbox || "");
   const displayEmail = toUnicodeEmail(activeAccount?.email || activeAccount?.username || "");
 
   // Mountain View leads its popover with the account you are already in - large avatar,
@@ -332,7 +333,7 @@ export function AccountSwitcher({
             : "w-full px-2 py-1.5 hover:bg-muted text-start min-w-0",
           className
         )}
-        title={[organization ? displayEmail : displayName, organization?.name || displaySubtitle, variant !== "expanded" ? othersUnreadText : null].filter(Boolean).join("\n")}
+        title={[organization ? organizationAddress : displayName, organization?.name || displaySubtitle, variant !== "expanded" ? othersUnreadText : null].filter(Boolean).join("\n")}
         aria-label={othersUnreadText ? `${t("switch_account")}, ${othersUnreadText}` : t("switch_account")}
         aria-expanded={open}
         aria-haspopup="menu"
@@ -359,7 +360,7 @@ export function AccountSwitcher({
             {variant === "expanded" && (
               <>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-foreground truncate">{organization ? displayEmail : displayName}</p>
+                  <p className="text-sm font-medium text-foreground truncate">{organization ? organizationAddress : displayName}</p>
                   {(organization?.name || displaySubtitle) && <p className="text-xs text-muted-foreground truncate">{organization?.name || displaySubtitle}</p>}
                 </div>
                 <ChevronDown className={cn("w-3.5 h-3.5 text-muted-foreground flex-shrink-0 transition-transform", open && "rotate-180")} />
@@ -476,7 +477,7 @@ export function AccountSwitcher({
             )}
             {listedAccounts.map((account) => {
               // Drawn as the open one only while its own folders are shown.
-              const isActive = account.id === activeAccountId && !allAccountsOn;
+              const isActive = account.id === activeAccountId && !allAccountsOn && !organization;
               const isDraggable = !account.isDefault && accounts.length > 2;
               const text = accountRowText(account, accounts);
               return (
@@ -585,7 +586,7 @@ export function AccountSwitcher({
             ))}
           </div>
 
-          {!mvPopover && suite && <OrganizationRows view={suite} />}
+          {!mvPopover && suite && <OrganizationRows view={suite} close={closeMenu} />}
 
           {/* Mountain View: the account actions as rows closing the white card,
               then "Manage your account" and the storage in use as pills under it. */}

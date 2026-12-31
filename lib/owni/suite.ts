@@ -3,8 +3,9 @@
 // For display only: the list never opens a mailbox or gives any access.
 export interface SuiteApp { key: string; name: string; line: string; url: string }
 export interface SuiteOrganization { id: string; name: string; logo: string | null; apps: SuiteApp[] }
-export interface OwniMailbox { organization: string; shared: boolean; address: string; addresses: { address: string; organization: string }[] }
-export interface Suite { organizations: SuiteOrganization[]; mailboxes: OwniMailbox[]; split: boolean; accountsUrl: string | null }
+/** `named`: all mail in this mailbox is the organization's, so its name may stand over it. Only Accounts says so. */
+export interface OwniMailbox { organization: string; shared: boolean; named: boolean; address: string; addresses: { address: string; organization: string }[] }
+export interface Suite { organizations: SuiteOrganization[]; mailboxes: OwniMailbox[]; accountsUrl: string | null }
 
 export const ORGANIZATION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -21,15 +22,14 @@ function webAddress(value: unknown): string | null {
 }
 
 /** Accounts' two answers, the organizations and the mailboxes, reduced to what is shown. Anything incomplete is left out. */
-export function readSuite(answer: unknown, boxes?: unknown, split = false): Suite {
+export function readSuite(answer: unknown, boxes?: unknown): Suite {
   const data = (answer && typeof answer === "object" ? answer : {}) as Record<string, unknown>;
   return {
     accountsUrl: webAddress(data.accounts_url),
-    split,
     mailboxes: rows((boxes as Record<string, unknown> | null | undefined)?.mailboxes).flatMap((row) => {
       const organization = text(row.organization).toLowerCase(), address = text(row.address).toLowerCase();
       if (!ORGANIZATION_ID.test(organization) || !address) return [];
-      return [{ organization, shared: row.kind === "organization", address, addresses: rows(row.addresses).map((one) => ({ address: text(one.address).toLowerCase(), organization: text(one.organization).toLowerCase() })).filter((one) => one.address && ORGANIZATION_ID.test(one.organization)) }];
+      return [{ organization, shared: row.kind === "organization", named: row.named === true, address, addresses: rows(row.addresses).map((one) => ({ address: text(one.address).toLowerCase(), organization: text(one.organization).toLowerCase() })).filter((one) => one.address && ORGANIZATION_ID.test(one.organization)) }];
     }),
     organizations: rows(data.organizations).flatMap((row) => {
       const id = text(row.id), name = text(row.name);
@@ -50,10 +50,19 @@ export const logoAddress = (organization: SuiteOrganization) =>
 const byId = (suite: Suite, id: string | undefined) => suite.organizations.find((organization) => organization.id.toLowerCase() === id) ?? null;
 const boxOf = (suite: Suite, own: string) => suite.mailboxes.find((one) => one.address === own) ?? suite.mailboxes.find((one) => one.addresses.some((other) => other.address === own));
 
-/** Whose mailbox this is. Named only once each mailbox holds one organization's mail: until then the mail below could be another organization's. */
+/** Accounts says it, and no address in it speaks against it. */
+const holdsOne = (box: OwniMailbox) => box.shared && box.named && box.addresses.every((one) => one.organization === box.organization);
+/** The organization whose name stands over the open mailbox. Null keeps the person's own name: the mail there could be another organization's. */
 export function mailboxOrganization(suite: Suite, address: string): SuiteOrganization | null {
-  return suite.split ? byId(suite, boxOf(suite, address.toLowerCase())?.organization) : null;
+  const box = suite.mailboxes.find((one) => one.address === address.toLowerCase());
+  return box && holdsOne(box) ? byId(suite, box.organization) : null;
 }
+/** The organizations with a mailbox of their own, each with its first one, in Accounts' order. */
+export const organizationMailboxes = (suite: Suite): { organization: SuiteOrganization; address: string }[] =>
+  suite.mailboxes.flatMap((box, at) => {
+    const organization = holdsOne(box) && suite.mailboxes.findIndex((one) => holdsOne(one) && one.organization === box.organization) === at ? byId(suite, box.organization) : null;
+    return organization ? [{ organization, address: box.address }] : [];
+  });
 /** Whose addresses a mail came to, in a mailbox that holds addresses of several organizations. In any other mailbox there is nothing to tell apart. */
 export function receivingOrganizations(suite: Suite, address: string, receivers: string[]): SuiteOrganization[] {
   const own = boxOf(suite, address.toLowerCase())?.addresses ?? [];
@@ -64,14 +73,6 @@ export function receivingOrganizations(suite: Suite, address: string, receivers:
 /** Whose apps the menu lists: the mailbox's organization, else the one asked for, else the only one. */
 export const appsOrganization = (suite: Suite, mailbox: SuiteOrganization | null, asked: string | null) =>
   mailbox ?? suite.organizations.find((organization) => organization.id.toLowerCase() === asked?.toLowerCase()) ?? (suite.organizations.length === 1 ? suite.organizations[0] : null);
-
-/** Where choosing an organization leads: Mail there, or else its first app. Without an app there it is not offered. */
-export function organizationLink(organization: SuiteOrganization): { url: string; opens: string | null } | null {
-  const mail = organization.apps.find((app) => app.key === "mail");
-  if (mail) return { url: mail.url, opens: null };
-  const first = organization.apps[0];
-  return first ? { url: first.url, opens: first.name } : null;
-}
 
 /** Two letters while there is no logo. */
 export const initials = (name: string) => {

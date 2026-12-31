@@ -21,6 +21,7 @@ import { getMailboxPath } from "@/lib/mailbox-tree";
 import { canExport, deviceSubjectOf } from "@/lib/device-policy";
 import { guardOfflineMailChanges } from "@/lib/offline-key-guard";
 import { useAppCommands } from "@/lib/app-commands";
+import { takeWantedInbox } from "@/lib/owni/open-mailbox";
 import { useMailSearchRequests } from "@/lib/mail-search-request";
 import { useDesktopCommands } from "@/lib/desktop/commands";
 import { usePolicyStore } from "@/stores/policy-store";
@@ -708,6 +709,11 @@ export function useMailShortcuts({
     'account-inbox': () => {
       const inbox = mailboxes.find((m) => m.role === 'inbox' && !m.isShared);
       if (inbox) handleMailboxSelect(inbox.id);
+    },
+    // Owni, 31 December 2026: the inbox of an organization's mailbox.
+    'owni-mailbox': () => {
+      const inbox = takeWantedInbox(mailboxes);
+      if (inbox) handleMailboxSelect(inbox);
     },
     'show-list': () => {
       if (!isMobile) return;

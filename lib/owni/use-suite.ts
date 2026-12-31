@@ -1,37 +1,54 @@
 "use client";
 
 // Owni's change to Bulwark Webmail, 31 December 2026.
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { getActiveAccountSlot, getActiveAccountSlotHeaders } from "@/lib/auth/active-account-slot";
 import { apiFetch, withBasePath } from "@/lib/browser-navigation";
 import { useConfig } from "@/hooks/use-config";
 import { useAccountStore } from "@/stores/account-store";
-import { appsOrganization, logoAddress, mailboxOrganization, ORGANIZATION_ID, type Suite, type SuiteOrganization } from "./suite";
+import { useOpenSharedAddress } from "./open-mailbox";
+import { appsOrganization, logoAddress, mailboxOrganization, ORGANIZATION_ID, organizationMailboxes, type Suite, type SuiteOrganization } from "./suite";
 
-const ASKED = "owni_organization";
+const ASKED = "owni_organization", OPEN = "owni_open";
 
 /** Keeps `?organization=` for this tab: signing in goes through other pages and loses it. */
-export function rememberOrganization() {
+export function rememberOrganization(open = false) {
   const asked = new URLSearchParams(location.search).get("organization");
   try {
-    if (asked && ORGANIZATION_ID.test(asked)) sessionStorage.setItem(ASKED, asked.toLowerCase());
+    if (!asked || !ORGANIZATION_ID.test(asked)) return;
+    sessionStorage.setItem(ASKED, asked.toLowerCase());
+    if (open) sessionStorage.setItem(OPEN, asked.toLowerCase());
   } catch { /* Without storage only the address itself counts. */ }
 }
+/** The mailbox the page's address asked for, until it was opened: a later look at another mailbox is not turned back. */
+export function askedMailbox(suite: Suite | undefined): string | null {
+  try {
+    const asked = suite && sessionStorage.getItem(OPEN);
+    return (asked && organizationMailboxes(suite).find((one) => one.organization.id.toLowerCase() === asked)?.address) || null;
+  } catch { return null; }
+}
+export const askedMailboxOpened = () => { try { sessionStorage.removeItem(OPEN); } catch { /* Nothing was kept. */ } };
 const askedOrganization = () => {
   rememberOrganization();
   try { return sessionStorage.getItem(ASKED); } catch { return null; }
 };
 
-export interface SuiteView { address: string; suite: Suite; organization: SuiteOrganization | null; appsOf: SuiteOrganization | null; logo: (organization: SuiteOrganization) => string | null }
+/** `address` is the person's own; `mailbox` and `organization` are those of the open organization's mailbox, else null. */
+export interface SuiteView { address: string; mailbox: string | null; suite: Suite; organization: SuiteOrganization | null; appsOf: SuiteOrganization | null; logo: (organization: SuiteOrganization) => string | null }
 
-type Known = { account: string | null; view: SuiteView } | null;
+type Known = { account: string | null; address: string; suite: Suite; asked: string | null; logo: SuiteView["logo"] } | null;
 const useKnown = create<{ known: Known }>(() => ({ known: null }));
 const setKnown = (known: Known) => useKnown.setState({ known });
-/** What the sidebar asked for, for the rest of the page. Asks nothing itself. */
+/** What the sidebar asked for, for the rest of the page, seen from the open mailbox. Asks nothing itself. */
 export function useKnownSuite(): SuiteView | null {
-  const account = useAccountStore((state) => state.activeAccountId);
-  return useKnown(({ known }) => known && known.account === account ? known.view : null);
+  const account = useAccountStore((state) => state.activeAccountId), open = useOpenSharedAddress();
+  const known = useKnown(({ known }) => (known && known.account === account ? known : null));
+  return useMemo(() => {
+    if (!known) return null;
+    const { address, suite, asked, logo } = known, organization = open ? mailboxOrganization(suite, open) : null;
+    return { address, suite, logo, organization, mailbox: organization && open, appsOf: appsOrganization(suite, organization, asked) };
+  }, [known, open]);
 }
 
 /** The person's organizations and apps, or null while Accounts has not said. Asked again for another sign-in, and on coming back after a minute. */
@@ -53,11 +70,8 @@ export function useSuite(): SuiteView | null {
         if (!response.ok) return;
         const suite = (await response.json()) as Suite;
         if (over) return;
-        const organization = mailboxOrganization(suite, address);
-        setKnown({ account, view: {
-          address, suite, organization, appsOf: appsOrganization(suite, organization, askedOrganization()),
-          logo: (organization) => { const picture = logoAddress(organization); return picture && withBasePath(picture + (slot === null ? "" : "&slot=" + slot)); },
-        } });
+        setKnown({ account, address, suite, asked: askedOrganization(),
+          logo: (organization) => { const picture = logoAddress(organization); return picture && withBasePath(picture + (slot === null ? "" : "&slot=" + slot)); } });
       } catch { /* Mail works without it. */ }
     };
     void load();

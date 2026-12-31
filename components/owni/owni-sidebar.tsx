@@ -9,7 +9,8 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { AccountSwitcher } from "@/components/layout/account-switcher";
 import { useMailCommand } from "@/hooks/use-all-accounts";
-import { useSuite } from "@/lib/owni/use-suite";
+import { useAskedMailbox, useMailboxTakenAway } from "@/lib/owni/open-mailbox";
+import { askedMailbox, askedMailboxOpened, useSuite } from "@/lib/owni/use-suite";
 import { useSharedTheme } from "@/lib/owni/use-shared-theme";
 import { useUIStore } from "@/stores/ui-store";
 import { AppsMenu } from "./apps-menu";
@@ -25,6 +26,8 @@ const Row = ({ icon, label, folded, run, className = "" }: { icon: OwniIconName;
 const Head = memo(function Head({ folded, phone, onCompose, onClose }: { folded: boolean; phone: boolean; onCompose: () => void; onClose: () => void }) {
   useSharedTheme();
   const suite = useSuite();
+  useAskedMailbox(askedMailbox(suite?.suite), askedMailboxOpened);
+  useMailboxTakenAway(suite?.suite ?? null);
   const t = useTranslations("sidebar"), command = useMailCommand(), toggle = useUIStore(state => state.toggleSidebarCollapsed);
   return <>
     <div className="owni-head">
